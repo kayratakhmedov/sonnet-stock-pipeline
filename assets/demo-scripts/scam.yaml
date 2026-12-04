@@ -1,13 +1,13 @@
 duration: 49
 illustrations: [phone, phone, phone, end_call, card, phone, null]
-graphic_scenes: [2, 3, 4, 7]
+graphic_scenes: [2, 3, 7]
 visuals:
-  - hand with a smartphone, the phone is in focus and no caller is identifiable
+  - recipient listening to a call on a phone or wireless earbuds, with the caller outside the frame
   - anonymous phone keypad and instruction to keep the code private
   - on-screen example clearly marked hypothetical
-  - neutral end-call symbol and action text
+  - person ending a call, with a neutral end-call symbol and action text
   - person independently using their mobile device, without showing a specific bank
-  - hand holding a mobile phone for a separate call
+  - person making a separate call on a phone or wireless earbuds
   - three short actions arranged as an on-screen recap
 ru:
   hooks: ["По телефону просят код?", "Как проверить звонок из банка", "Кому можно говорить код?"]

@@ -68,19 +68,18 @@ def test_storyboard_requires_a_unique_judgment_for_every_scene():
     assert issues[1] == 'Сцена 3: Show a safe distance.'
 
 
-def test_short_movie_tail_is_counted_as_a_still(tmp_path, monkeypatch):
+def test_short_movie_tail_uses_graphics_without_freezing_footage(tmp_path, monkeypatch):
     from pipeline.timeline_builder import _scene_shots
 
     monkeypatch.setattr('pipeline.timeline_builder._asset_duration', lambda path: 2.0)
     monkeypatch.setattr('pipeline.timeline_builder._prepare_asset', lambda *args: 'tap.mp4')
-    monkeypatch.setattr('pipeline.timeline_builder.ffmpeg', lambda *args: None)
     source = {'kind': 'video', 'path': 'source.webm', 'credit': {'provider': 'commons_demo', 'id': 'tap'}}
     shots, reason = _scene_shots({'kind': 'video', 'items': [source], 'reason': 'curated_demo'},
                                  [0, 60, 120, 180], tmp_path, 'test', 1080, 1920)
     assert [(shot['kind'], shot['from'], shot['to']) for shot in shots] == [
-        ('video', 0, 58), ('photo', 58, 180),
+        ('video', 0, 58), ('kinetic', 58, 180),
     ]
-    assert reason == 'curated_demo' and shots[1]['fromVideo']
+    assert reason == 'video_ends_before_scene' and shots[1]['asset'] is None
 
 
 def test_final_audit_rejects_all_graphics_even_with_perfect_scores(tmp_path, monkeypatch):

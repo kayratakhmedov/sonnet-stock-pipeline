@@ -6,14 +6,16 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from hashlib import file_digest
+from itertools import zip_longest
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from PIL import Image, ImageDraw, ImageOps
 from pydantic import Field
 
 from .files import PipelineError, read_yaml, write_json
-from .footage.base import Asset, StockProvider, download, resolution_order
+from .footage.base import Asset, StockProvider, download
 from .footage.coverr import Coverr
 from .footage.pexels import Pexels
 from .footage.pixabay import Pixabay
@@ -21,7 +23,7 @@ from .footage.semantic import shortlist
 from .footage.storyblocks_stub import Storyblocks
 from .license_guard import rejection
 from .llm.client import Claude
-from .llm.schemas import Payload, Script
+from .llm.schemas import Payload, Scene, Script
 from .media import ffmpeg, probe
 from .runner import Stage, StageContext
 from .script_writer import fixture_topic
@@ -29,6 +31,16 @@ from .settings import project_root
 
 LOGGER = logging.getLogger(__name__)
 ADAPTERS = {cls.name: cls for cls in (Pexels, Pixabay, Coverr, Storyblocks)}
+RATING_PROMPT = """Rate every indexed asset independently. Relevance score measures the visible
+subject and exact action or situation described by the narration. Set shows_required_action only
+with concrete visual evidence. Craft score measures clarity, purposeful composition, light, color
+and suitability for a fresh, restrained editorial short in 9:16. Judge how the subject will read
+in that crop. Judge a current look by what is visible, including devices and interfaces, and flag
+dated props or treatment when they undermine this scene. An older capture date alone is not a flaw.
+Flag disqualifying quality issues such as visible borders, blur, generic staged poses or an
+unusable vertical crop. For video, look for meaningful visual change across the three frames.
+A relevant but weak stock shot must fail craft. Describe visual evidence
+in reason. Flag identifiable people, logos, text and watermarks separately."""
 
 
 class Shot(Payload):
@@ -43,6 +55,11 @@ class ShotPlan(Payload):
 class Rating(Payload):
     index: int
     score: int = Field(ge=0, le=10)
+    craft_score: int = Field(ge=0, le=10)
+    quality_issues: list[Literal[
+        "dated_look", "visible_borders", "blur", "staged_cliche", "poor_crop", "poor_lighting",
+        "dominant_branding", "distracting_text", "static_video",
+    ]]
     shows_required_action: bool
     has_identifiable_people: bool
     has_logos: bool
@@ -91,30 +108,34 @@ def _search(provider: StockProvider, queries: list[str], *, photo: bool) -> list
     results = []
     for query in dict.fromkeys(queries):
         try:
-            results.extend(provider.search(query, photo=photo))
+            results.append(provider.search(query, photo=photo))
         except PipelineError as exc:
             LOGGER.warning("%s", exc)
             break
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             LOGGER.warning("%s: некорректный ответ стока (%s)", provider.name, type(exc).__name__)
-    return results
+    return [asset for group in zip_longest(*results) for asset in group if asset is not None]
 
 
 def _sheet(asset: Asset, path: Path, work: Path, index: int) -> Image.Image:
-    row = Image.new("RGB", (504, 126), "#102338")
+    row = Image.new("RGB", (960, 280), "#102338")
     draw = ImageDraw.Draw(row)
     draw.text((5, 6), f"{index}   {asset.provider}", fill="white")
-    for column, point in enumerate((.18, .49, .78)):
+    points = (.18, .49, .78) if asset.kind == "video" else (.49,)
+    for column, point in enumerate(points):
         image_path = work / f"sample-{index}-{column}.jpg"
         if asset.kind == "video":
             ffmpeg("-ss", str(max(.01, asset.duration * point)), "-i", str(path),
-                   "-frames:v", "1", "-vf", "scale=164:100:force_original_aspect_ratio=decrease",
+                   "-frames:v", "1", "-vf", "scale=316:248:force_original_aspect_ratio=decrease",
                    str(image_path))
         else:
             image_path = path
         with Image.open(image_path) as image:
-            fitted = ImageOps.contain(image.convert("RGB"), (164, 100))
-            row.paste(fitted, (column * 168 + 2, 24))
+            if asset.kind == "photo" and min(image.size) < 1080:
+                raise PipelineError("У исходной фотографии недостаточное разрешение")
+            bounds = (316 if asset.kind == "video" else 956, 248)
+            fitted = ImageOps.contain(ImageOps.exif_transpose(image).convert("RGB"), bounds)
+            row.paste(fitted, (column * 320 + (bounds[0] - fitted.width) // 2, 24))
     return row
 
 
@@ -125,9 +146,60 @@ def _pooled(
         return []
     with ThreadPoolExecutor(max_workers=len(entries)) as pool:
         jobs = [pool.submit(_search, provider, queries, photo=photo) for provider in entries]
-        candidates = {asset.identity: asset for job in jobs for asset in job.result()
-                      if asset.identity not in used}
-    return sorted(candidates.values(), reverse=True, key=lambda a: resolution_order(a.width, a.height))
+        candidates = {}
+        for group in zip_longest(*(job.result() for job in jobs)):
+            for asset in group:
+                if asset is not None and asset.identity not in used:
+                    candidates.setdefault(asset.identity, asset)
+    return list(candidates.values())
+
+
+def _editorial_rejection(rating: Rating, settings: dict) -> str | None:
+    if not rating.shows_required_action or rating.score < settings.get("min_score", 8):
+        return "weak_relevance"
+    if rating.quality_issues or rating.craft_score < settings.get("min_craft_score", 8):
+        return "weak_craft"
+    if rating.watermark:
+        return "watermark"
+    return None
+
+
+def _rank_batch(writer: Claude, scripted: Scene, assets: list[Asset], cache: Path,
+                directory: Path, number: int, photo: bool, batch: int) -> list[tuple[Rating, Asset, Path]]:
+    work = directory / f"scene-{number}-{'photo' if photo else 'video'}-{batch}"
+    work.mkdir(exist_ok=True)
+    prepared = []
+    contacts = []
+    for asset in assets:
+        try:
+            path = download(asset.download, cache, ".jpg" if photo else ".mp4")
+            if not photo:
+                meta = probe(path)
+                stream = next(s for s in meta["streams"] if s["codec_type"] == "video")
+                if min(stream["width"], stream["height"]) < 1080:
+                    continue
+                asset = asset.model_copy(update={"duration": float(meta["format"]["duration"])})
+            contacts.append(_sheet(asset, path, work, len(prepared)))
+            prepared.append((asset, path))
+        except (PipelineError, OSError, KeyError, ValueError, StopIteration) as exc:
+            LOGGER.warning("Кандидат %s пропущен (%s)", asset.identity, type(exc).__name__)
+    if not prepared:
+        return []
+    panel = Image.new("RGB", (960, len(contacts) * 280), "#102338")
+    for i, contact in enumerate(contacts):
+        panel.paste(contact, (0, i * 280))
+    contact_path = work / "contact.jpg"
+    panel.save(contact_path, quality=90)
+    indices = list(range(len(prepared)))
+    ratings = writer.ask(
+        "clip_ranker", RATING_PROMPT,
+        {"intent": scripted.visual_intent, "takeaway": scripted.takeaway,
+         "voiceover": scripted.voiceover, "indices": indices},
+        Ratings, images=[contact_path],
+    )
+    if sorted(rating.index for rating in ratings.candidates) != indices:
+        raise PipelineError(f"Claude пропустил кандидата или оценил его дважды в сцене {number}")
+    return [(rating, *prepared[rating.index]) for rating in ratings.candidates]
 
 
 def _demo_footage(context: StageContext, directory: Path) -> dict:
@@ -155,10 +227,11 @@ def _demo_footage(context: StageContext, directory: Path) -> dict:
         elif entry and plan.visual_mode == "footage":
             asset = Asset.model_validate({"provider": "commons_demo", **entry})
             try:
-                path = download(asset.download, cache, ".jpg" if asset.kind == "photo" else ".webm")
+                suffix = Path(urlsplit(asset.download).path).suffix
+                path = download(asset.download, cache, suffix)
                 with path.open("rb") as handle:
                     if file_digest(handle, "sha256").hexdigest() != entry["sha256"]:
-                        raise PipelineError("Файл Commons отличается от проверенной редактором версии")
+                        raise PipelineError("Файл отличается от проверенной редактором версии")
                 credit = {**asset.credit(), "changes": "Adapted for the frame. Video excerpts are muted."}
                 scene.update(kind=asset.kind, reason="curated_demo",
                              items=[{"path": str(path), "kind": asset.kind, "credit": credit,
@@ -170,7 +243,8 @@ def _demo_footage(context: StageContext, directory: Path) -> dict:
         {"scene": scene["scene"], "reason": scene["reason"], "credits": [s["credit"] for s in scene["items"]]}
         for scene in scenes
     ]})
-    return {"scenes": scenes, "providers": ["commons_demo"], "mode": "curated_demo",
+    providers = sorted({item["credit"]["provider"] for scene in scenes for item in scene["items"]})
+    return {"scenes": scenes, "providers": providers, "mode": "curated_demo",
             "fallback_count": sum(scene["kind"] == "kinetic" for scene in scenes)}
 
 
@@ -203,61 +277,35 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
             rows.append({**scene, "reason": "planned_graphics"})
             continue
         for photo in (False, True) if entries else ():
-            candidates = _pooled(entries, shot.queries[:3], used, photo=photo)[:15]
+            candidates = _pooled(entries, shot.queries[:3], used, photo=photo)[:30]
             if not candidates:
                 continue
-            prepared = []
-            contacts = []
-            for asset in shortlist(candidates, shot.description, project_cache / "stock-previews",
-                                   clip=bool(settings.footage.get("clip_preselection", True))):
-                try:
-                    path = download(asset.download, project_cache / "stock-media",
-                                    ".jpg" if photo else ".mp4")
-                    if not photo:
-                        stream = next(s for s in probe(path)["streams"] if s["codec_type"] == "video")
-                        if min(stream["width"], stream["height"]) < 1080:
-                            continue
-                    contacts.append(_sheet(asset, path, directory, len(prepared)))
-                    prepared.append((asset, path))
-                except (PipelineError, OSError, StopIteration) as exc:
-                    LOGGER.warning("Кандидат %s пропущен (%s)", asset.identity, type(exc).__name__)
-            if not prepared:
-                scene["reason"] = "assets_unusable"
-                continue
-            panel = Image.new("RGB", (504, len(contacts) * 126), "#102338")
-            for i, contact in enumerate(contacts):
-                panel.paste(contact, (0, i * 126))
-            contact_path = directory / f"scene-{number}-contact.jpg"
-            panel.save(contact_path, quality=84)
-            ratings = writer.ask(
-                "clip_ranker", "Rate every indexed asset. Set shows_required_action only when the "
-                "visible evidence supports the scene's concrete subject and action, or clearly shows "
-                "the situation the narration addresses. Generic thematic similarity is insufficient. "
-                "In reason describe what is actually visible. Flag people, logos, text and watermarks.",
-                {"intent": scripted.visual_intent, "takeaway": scripted.takeaway,
-                 "voiceover": scripted.voiceover, "indices": list(range(len(prepared)))},
-                Ratings, images=[contact_path],
-            )
-            if sorted(rating.index for rating in ratings.candidates) != list(range(len(prepared))):
-                raise PipelineError(f"Claude пропустил кандидата или оценил его дважды в сцене {number}")
-            chosen = []
-            for rating in sorted(ratings.candidates, reverse=True, key=lambda entry: entry.score):
-                if not 0 <= rating.index < len(prepared):
-                    continue
-                asset, path = prepared[rating.index]
-                flags = rating.model_dump()
-                reason = rejection(asset, category, flags, settings.license_guard)
-                checks.append({"scene": number, **asset.credit(), **flags, "would_reject": reason})
-                if asset.identity in used or not rating.shows_required_action or rating.score < settings.footage.get("min_score", 6):
-                    continue
-                if reason == "watermark" or (settings.license_guard.get("enabled") and reason):
-                    continue
-                chosen.append({"path": str(path), "kind": asset.kind, "credit": asset.credit(), **flags})
-                used.add(asset.identity)
-                if photo or len(chosen) == 2:
-                    break
-            if chosen:
-                scene.update(kind="photo" if photo else "video", items=chosen, reason="stock_selected")
+            ranked = shortlist(candidates, shot.description, project_cache / "stock-previews",
+                               clip=bool(settings.footage.get("clip_preselection", True)), limit=12)
+            accepted = []
+            for offset in range(0, len(ranked), 4):
+                for rating, asset, path in _rank_batch(writer, scripted, ranked[offset:offset + 4],
+                                                        project_cache / "stock-media", directory,
+                                                        number, photo, offset // 4 + 1):
+                    flags = rating.model_dump()
+                    license_reason = rejection(asset, category, flags, settings.license_guard)
+                    reason = _editorial_rejection(rating, settings.footage)
+                    if not reason and settings.license_guard.get("enabled"):
+                        reason = license_reason
+                    checks.append({"scene": number, "kind": asset.kind, **asset.credit(), **flags,
+                                   "rejected": reason, "would_reject": license_reason})
+                    if reason is None:
+                        accepted.append((rating, asset, path))
+            if accepted:
+                accepted.sort(key=lambda item: (item[0].craft_score, item[0].score,
+                                                item[1].height >= item[1].width), reverse=True)
+                chosen = []
+                for rating, asset, path in accepted[:1 if photo else 2]:
+                    chosen.append({"path": str(path), "kind": asset.kind,
+                                   "credit": asset.credit(), **rating.model_dump()})
+                    used.add(asset.identity)
+                scene.update(kind="photo" if photo else "video", items=chosen,
+                             reason="photo_after_video_search" if photo else "stock_selected")
                 break
         rows.append(scene)
     names = [entry.name for entry in entries]

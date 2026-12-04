@@ -30,7 +30,7 @@ def coverage_issues(coverage: dict, footage: dict) -> list[str]:
     issues = []
     if (frames["video"] + frames["photo"]) / total < footage.get("minimum_media_fraction", .65):
         issues.append("Недостаточно времени с видео или фото")
-    if frames["video"] / total < footage.get("minimum_video_fraction", .20):
+    if frames["video"] / total < footage.get("minimum_video_fraction", .50):
         issues.append("Недостаточно движущегося видео")
     uncovered = [s["scene"] for s in coverage["scenes"] if s["planned"] == "footage"
                  and not s["frames"]["video"] and not s["frames"]["photo"]]

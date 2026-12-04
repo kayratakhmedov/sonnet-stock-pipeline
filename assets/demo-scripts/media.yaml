@@ -32,25 +32,49 @@ animals:
     sha256: d7a4a18fb76e98369d7b78b7e2fea678d03e807e609f06e0f183979e81c621b7
 scam:
   1:
-    id: Hand-smartphone-technology-calling.jpg
-    author: Unknown author Unknown author
-    page: https://commons.wikimedia.org/wiki/File:Hand-smartphone-technology-calling.jpg
-    download: https://upload.wikimedia.org/wikipedia/commons/f/f7/Hand-smartphone-technology-calling.jpg
-    license_url: https://creativecommons.org/publicdomain/zero/1.0/
-    kind: photo
-    width: 3264
-    height: 4928
-    sha256: 30f7684e697b76fc4e9d9a54a679624a6dd37246f113a828ff2dfa7387190cf7
+    id: "44788"
+    provider: mixkit_demo
+    page: https://mixkit.co/free-stock-video/woman-having-a-call-with-wireless-headphones-44788/
+    download: https://assets.mixkit.co/videos/44788/44788-1080.mp4
+    license_url: "https://mixkit.co/license/#videoFree"
+    kind: video
+    width: 1080
+    height: 1920
+    duration: 8.675333
+    sha256: 3db34861a572a935725cf2f7bb160e6962db4e01c6640219c0ef2091fad30732
+  4:
+    id: "39815"
+    provider: mixkit_demo
+    page: https://mixkit.co/free-stock-video/young-woman-ending-a-call-39815/
+    download: https://assets.mixkit.co/videos/39815/39815-1080.mp4
+    license_url: "https://mixkit.co/license/#videoFree"
+    kind: video
+    width: 1080
+    height: 1920
+    duration: 6.840167
+    sha256: d8d05f0ec309a8c90d05aa6398eb5cd21d0a47b1b1a2d99586f1f5536bdb5898
   5:
-    id: Person looks down at phone (Unsplash).jpg
-    author: James Sutton jamessutton_photography
-    page: https://commons.wikimedia.org/wiki/File:Person_looks_down_at_phone_%28Unsplash%29.jpg
-    download: https://upload.wikimedia.org/wikipedia/commons/9/9e/Person_looks_down_at_phone_%28Unsplash%29.jpg
-    license_url: https://creativecommons.org/publicdomain/zero/1.0/
-    kind: photo
-    width: 3999
-    height: 2666
-    sha256: 0c901f2d618f05f4aca64057f27d5ed42cee6aaf14f48c7f648d482e51329d3a
+    id: "49939"
+    provider: mixkit_demo
+    page: https://mixkit.co/free-stock-video/portrait-of-a-woman-chatting-on-her-cell-phone-49939/
+    download: https://assets.mixkit.co/videos/49939/49939-1080.mp4
+    license_url: "https://mixkit.co/license/#videoFree"
+    kind: video
+    width: 1080
+    height: 1920
+    duration: 7.090417
+    sha256: cc584c83d3fb9d64c92dca8dbd588eef5ae05f3c7cbfec3e3e997ba7478685ed
+  6:
+    id: "39819"
+    provider: mixkit_demo
+    page: https://mixkit.co/free-stock-video/young-man-on-a-call-with-bluetooth-earphones-39819/
+    download: https://assets.mixkit.co/videos/39819/39819-1080.mp4
+    license_url: "https://mixkit.co/license/#videoFree"
+    kind: video
+    width: 1080
+    height: 1920
+    duration: 9.092417
+    sha256: 6d24ec1d76ec6c6951a9cf6183864aedc4b1a2f1baf7f02ac099486dbe4e4971
 water:
   1:
     id: Tropfender Wasserhahn 20240827 C1004.webm

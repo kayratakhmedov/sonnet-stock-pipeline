@@ -23,14 +23,14 @@ def _encoder():
     return model.eval(), preprocess, open_clip.get_tokenizer("ViT-B-32")
 
 
-def shortlist(assets: list[Asset], intent: str, cache: Path, *, clip: bool) -> list[Asset]:
+def shortlist(assets: list[Asset], intent: str, cache: Path, *, clip: bool, limit: int = 5) -> list[Asset]:
     terms = set(re.findall(r"[a-z]{3,}", intent.lower()))
     fallback = sorted(
         assets, key=lambda asset: len(terms & set(re.findall(r"[a-z]{3,}", asset.tags.lower()))),
         reverse=True,
     )
     if not clip:
-        return fallback[:5]
+        return fallback[:limit]
     try:
         import torch
         model, preprocess, tokenizer = _encoder()
@@ -46,7 +46,7 @@ def shortlist(assets: list[Asset], intent: str, cache: Path, *, clip: bool) -> l
             except (OSError, PipelineError):
                 continue
         if not images:
-            return fallback[:5]
+            return fallback[:limit]
         with torch.inference_mode():
             image_features = model.encode_image(torch.stack(images))
             query = model.encode_text(tokenizer([intent]))
@@ -55,7 +55,7 @@ def shortlist(assets: list[Asset], intent: str, cache: Path, *, clip: bool) -> l
         ranked = sorted(zip(scores, candidates, strict=True), key=lambda item: item[0], reverse=True)
         selected = [asset for _, asset in ranked]
         already = {asset.identity for asset in selected}
-        return (selected + [asset for asset in fallback if asset.identity not in already])[:5]
+        return (selected + [asset for asset in fallback if asset.identity not in already])[:limit]
     except Exception as exc:  # noqa: BLE001 - optional model download or backend
         LOGGER.warning("CLIP недоступен (%s), используется поиск по метаданным", type(exc).__name__)
-        return fallback[:5]
+        return fallback[:limit]

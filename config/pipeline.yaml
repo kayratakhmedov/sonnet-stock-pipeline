@@ -77,9 +77,10 @@ llm:
 
 footage:
   providers: [pexels, pixabay, coverr]
-  min_score: 6
+  min_score: 8
+  min_craft_score: 8
   minimum_media_fraction: 0.65
-  minimum_video_fraction: 0.20
+  minimum_video_fraction: 0.50
 
 output:
   formats: [9x16]

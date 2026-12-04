@@ -131,13 +131,9 @@ def _scene_shots(footage: dict, points: list[int], public: Path, prefix: str,
                 asset = _prepare_asset(item, public, name, kind, (actual_end - left) / FPS, width, height)
                 shot.update(kind=kind, asset=asset, credit=item["credit"])
                 if actual_end < right:
-                    still = public / f"{name}-still.jpg"
-                    ffmpeg("-loglevel", "error", "-ss", str(max(0., (actual_end - left - 2) / FPS)),
-                           "-i", str(public / asset), "-frames:v", "1", str(still))
-                    shot["to"] = actual_end
-                    shots.append(shot)
-                    shot = {**shot, "from": actual_end, "to": right, "kind": "photo",
-                            "asset": still.name, "motion": 0, "fromVideo": True}
+                    shots.append({**shot, "to": actual_end})
+                    shot = {**shot, "from": actual_end, "kind": "kinetic", "asset": None, "credit": None}
+                    reason = "video_ends_before_scene"
             except PipelineError:
                 shot.update(kind="kinetic", asset=None, credit=None)
                 reason = "preparation_failed"

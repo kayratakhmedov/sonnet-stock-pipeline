@@ -67,7 +67,10 @@ def review_storyboard(context: StageContext, directory: Path) -> dict:
             "A water image behind advice about keeping distance from a dog fails. Missing video or "
             "photo for a footage scene is weak. An intentionally planned diagram may pass. Return one "
             "scene decision each with observable evidence. Mark unjustified generic imagery as "
-            "visual_mismatch and suggest a replacement. Judge the overall rubric only after all scenes.",
+            "visual_mismatch and suggest a replacement. Flag distracting branding, dated technology, "
+            "visible borders, weak composition or a poor vertical crop as visual_mismatch even when "
+            "the subject fits. Prefer moving material in footage scenes and flag unjustified photo "
+            "substitutions. Judge the overall rubric only after all scenes.",
             {"rubric": rubric, "script": script.model_dump(mode="json"),
              "media": [{"scene": row["scene"], "kind": row["kind"], "reason": row.get("reason"),
                         "credits": [item["credit"] for item in row["items"]]} for row in scenes],
