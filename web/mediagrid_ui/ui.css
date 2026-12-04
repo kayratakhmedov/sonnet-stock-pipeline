@@ -6,7 +6,7 @@ body{margin:0;background:var(--paper);color:var(--text);font:var(--font-body)/1.
 body:has(#login-view:not([hidden])){background:var(--surface)}
 button,select,input,textarea{font:inherit}
 button,a,summary,input,select,textarea{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:3px solid var(--video-light-blue);outline-offset:3px}
+:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
 button,summary{cursor:pointer}
 button:disabled{cursor:default;opacity:.6}
 a{color:var(--primary)}
@@ -23,6 +23,7 @@ p{margin:0}
 .service{background:var(--primary);color:var(--paper)}
 .locale-row{min-height:var(--control-height-min);display:flex;justify-content:flex-end;align-items:center;gap:10px}
 .locale-row button{background:none;border:0;color:inherit;min-height:var(--control-height-min);font-size:var(--font-caption)}
+.locale-row button:focus-visible{outline-color:var(--paper)}
 .locale-row [aria-pressed="true"]{font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .login-main{max-width:calc(var(--login-max-width) + 2 * var(--mobile-padding));margin:0 auto;padding:54px var(--mobile-padding) 42px;text-align:center}
 .login-logo{width:var(--login-logo-width);display:block;margin:0 auto 12px}

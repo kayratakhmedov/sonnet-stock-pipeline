@@ -23,7 +23,7 @@ from .progress import events, strip
 
 TEXT = {
     "ru": {
-        "brand": "Sonnet Stock Pipeline", "desk": "Пресс-служба", "new": "Новый ролик",
+        "desk": "Пресс-служба", "new": "Новый ролик",
         "production": "Производство", "script": "Сценарий", "result": "Результат",
         "history": "История", "agency": "Ведомство", "task": "Задача своими словами",
         "facts": "Тезисы, факты, цифры", "url": "Ссылка на источник", "languages": "Языки",
@@ -40,7 +40,7 @@ TEXT = {
         "mock": "Демо-черновик из тестовых материалов",
     },
     "uz": {
-        "brand": "Sonnet Stock Pipeline", "desk": "Matbuot xizmati", "new": "Yangi video",
+        "desk": "Matbuot xizmati", "new": "Yangi video",
         "production": "Ishlab chiqarish", "script": "Ssenariy", "result": "Natija",
         "history": "Tarix", "agency": "Idora", "task": "Vazifani yozing",
         "facts": "Tezislar, faktlar va raqamlar", "url": "Manba havolasi", "languages": "Tillar",
@@ -146,13 +146,14 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
     labels = TEXT["ru"]
     choices = OPTION_TEXT["ru"]
     theme = gr.themes.Soft(primary_hue="teal", secondary_hue="slate", neutral_hue="slate")
-    with gr.Blocks(title="Sonnet Stock Pipeline", theme=theme, css=css, analytics_enabled=False) as ui:
+    brand = design_tokens(project_root())["identity"]["official_name"]["ru"]
+    with gr.Blocks(title=brand, theme=theme, css=css, analytics_enabled=False) as ui:
         run = gr.State("")
         shown = gr.State("")
         with gr.Row():
             with gr.Column(scale=6):
                 heading = gr.HTML(
-                    '<header class="desk-head"><small>Sonnet Stock Pipeline</small><h1>Пресс-служба</h1></header>',
+                    f'<header class="desk-head"><small>{escape(brand)}</small><h1>Пресс-служба</h1></header>',
                 )
             language = gr.Radio([("Русский", "ru"), ("Oʻzbekcha", "uz")], value="ru",
                                 show_label=False, scale=1, min_width=138)
