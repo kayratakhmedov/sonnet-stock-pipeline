@@ -90,7 +90,7 @@ def test_settings_precedence_and_nested_merge(tmp_path, monkeypatch):
     config.write_text("storage:\n  home: saved\ntts:\n  rate: '+4%'\n", encoding="utf-8")
     settings = load_settings(ROOT, config=config)
     assert settings.pipeline.tts["rate"] == "+4%"
-    assert settings.pipeline.tts["provider"] == "edge"
+    assert settings.pipeline.tts["provider"] == "auto"
     monkeypatch.delenv("PIPELINE_HOME", raising=False)
     assert data_home(ROOT, settings, None) == ROOT / "saved"
     monkeypatch.setenv("PIPELINE_HOME", str(tmp_path / "environment"))

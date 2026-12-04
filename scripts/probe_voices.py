@@ -22,13 +22,16 @@ from dotenv import load_dotenv
 from edge_tts.constants import WSS_URL
 from edge_tts.network import SSL_CTX
 
+from pipeline.files import PipelineError
+from pipeline.tts import azure
+
 ROOT = Path(__file__).resolve().parents[1]
 PHRASES = {
     "uz": "Oʻzbekcha ovozni tekshiramiz.",
     "ru": "Проверяем русскую озвучку.",
 }
 MMS_PHRASES = {**PHRASES, "uz": "Ўзбекча овозни текширамиз."}
-EXTENSIONS = {"edge": "mp3", "gemini": "wav", "mms": "wav"}
+EXTENSIONS = {"edge": "mp3", "azure": "wav", "gemini": "wav", "mms": "wav"}
 
 
 class ProbeError(Exception):
@@ -145,7 +148,7 @@ def error_detail(exc: Exception) -> str:
     status = getattr(exc, "status", None) or getattr(getattr(exc, "response", None), "status_code", None)
     if status:
         return f"{type(exc).__name__} (HTTP {status})"
-    if isinstance(exc, ProbeError):
+    if isinstance(exc, (ProbeError, PipelineError)):
         return str(exc)
     return type(exc).__name__
 
@@ -157,7 +160,7 @@ def probe(provider: str, directory: Path, gender: str) -> int:
         SSL_CTX.load_verify_locations(cafile=ca_file)
     directory.mkdir(parents=True, exist_ok=True)
     report = {}
-    for lang in PHRASES:
+    for lang, phrase in PHRASES.items():
         path = directory / f"{provider}-{lang}.{EXTENSIONS[provider]}"
         path.unlink(missing_ok=True)
         if provider == "gemini" and not os.getenv("GEMINI_API_KEY"):
@@ -171,6 +174,9 @@ def probe(provider: str, directory: Path, gender: str) -> int:
                     boundaries = asyncio.run(
                         asyncio.wait_for(edge_voice(lang, temp_path, config, gender), timeout=60)
                     )
+                elif provider == "azure":
+                    voice = config["azure"]["voices"][lang][gender]
+                    boundaries = len(azure.synthesize(phrase, voice, config["rate"], temp_path))
                 elif provider == "gemini":
                     gemini_voice(lang, temp_path, config, gender)
                 else:

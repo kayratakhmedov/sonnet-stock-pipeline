@@ -29,6 +29,7 @@ pipeline = "pipeline.cli:main"
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
 mms = ["transformers>=4.51,<5"]
 alignment = ["faster-whisper>=1.1,<2"]
+azure = ["azure-cognitiveservices-speech>=1.43,<2"]
 vision = ["open-clip-torch>=2.30,<4"]
 web = ["gradio>=5.40,<6", "huggingface-hub>=0.34,<1"]
 

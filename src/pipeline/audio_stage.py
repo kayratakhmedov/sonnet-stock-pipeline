@@ -20,7 +20,7 @@ from .settings import project_root
 from .text_normalize_ru import normalize as normalize_ru
 from .text_normalize_uz import PAUSES
 from .text_normalize_uz import normalize as normalize_uz
-from .tts import align_whisper, edge, elevenlabs_stub, gemini, mms
+from .tts import align_whisper, azure, edge, elevenlabs_stub, gemini, mms
 
 LOGGER = logging.getLogger(__name__)
 SPEECH_LEAD = .34
@@ -32,6 +32,9 @@ def _synthesize(
 ) -> list[dict]:
     settings = context.snapshot.settings.pipeline.tts
     voice = context.snapshot.brief.voice
+    if provider == "azure":
+        return azure.synthesize(text, settings["azure"]["voices"][language][voice],
+                                settings.get("rate", "+8%"), output)
     if provider == "edge":
         return edge.synthesize(text, settings["edge"]["voices"][language][voice],
                                settings.get("rate", "+8%"), output, cache)
@@ -50,7 +53,10 @@ def _cache_audio(
     context: StageContext, language: str, text: str, output: Path,
 ) -> tuple[str, list[dict], str]:
     settings = context.snapshot.settings.pipeline.tts
-    chain = [settings.get("provider", "edge"), *settings.get("fallback_chain", [])]
+    primary = settings.get("provider", "edge")
+    if primary == "auto":
+        primary = "azure" if azure.configured() else "edge"
+    chain = [primary, *settings.get("fallback_chain", [])]
     cache = context.run_dir.parent.parent / "cache/tts"
     cache.mkdir(parents=True, exist_ok=True)
     for provider in dict.fromkeys(chain):
@@ -66,7 +72,7 @@ def _cache_audio(
             with TemporaryDirectory(dir=cache) as temp:
                 clip = Path(temp) / "voice.wav"
                 words = _synthesize(provider, context, text, language, clip, cache)
-                alignment = "word_boundary" if provider == "edge" and words else "estimated"
+                alignment = "word_boundary" if provider in {"azure", "edge"} and words else "estimated"
                 if alignment == "estimated":
                     try:
                         recognized = align_whisper.word_boundaries(

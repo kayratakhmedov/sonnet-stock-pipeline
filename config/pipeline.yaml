@@ -1,7 +1,11 @@
 tts:
-  provider: edge
+  provider: auto
   fallback_chain: [edge, gemini, mms]
   rate: "+8%"
+  azure:
+    voices:
+      uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
+      ru: {female: ru-RU-SvetlanaNeural, male: ru-RU-DmitryNeural}
   edge:
     voices:
       uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}

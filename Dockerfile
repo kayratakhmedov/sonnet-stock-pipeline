@@ -27,7 +27,7 @@ ARG INSTALL_ALIGNMENT=1
 RUN --mount=type=bind,source=.,target=/source --mount=type=secret,id=proxy_ca \
     cp -a /source/. /app/ && \
     if [ -f /run/secrets/proxy_ca ]; then export PIP_CERT=/run/secrets/proxy_ca; fi && \
-    pip install --no-cache-dir '.[dev,web]' && \
+    pip install --no-cache-dir '.[dev,web,azure]' && \
     if [ "$INSTALL_MMS" = 1 ]; then \
     pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3' && \
     pip install --no-cache-dir '.[mms]'; \
