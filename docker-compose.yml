@@ -11,6 +11,8 @@ services:
     environment:
       PIPELINE_HOME: /data
       HF_HOME: /data/cache/huggingface
+    ports:
+      - "3000:3000"
     volumes:
       - pipeline-data:/data
     ulimits:

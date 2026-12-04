@@ -15,6 +15,7 @@ from .footage.base import Asset, StockProvider, download, resolution_order
 from .footage.coverr import Coverr
 from .footage.pexels import Pexels
 from .footage.pixabay import Pixabay
+from .footage.semantic import shortlist
 from .footage.storyblocks_stub import Storyblocks
 from .license_guard import rejection
 from .llm.client import Claude
@@ -136,7 +137,9 @@ def select_footage(context: StageContext, directory: Path) -> dict:
     rows = []
     checks = []
     for number, shot in enumerate(plan.scenes, 1):
-        LOGGER.info("Подбор кадров · сцена %d из %d", number, len(plan.scenes))
+        context.report(f"scene_{number}", (number - 1) * 100 // len(plan.scenes),
+                       f"Подбираем кадры · сцена {number} из {len(plan.scenes)}",
+                       f"Kadrlar tanlanmoqda · {number}/{len(plan.scenes)}")
         scene = {"scene": number, "kind": "kinetic", "items": []}
         for photo in (False, True) if entries else ():
             candidates = _pooled(entries, shot.queries[:3], used, photo=photo)[:15]
@@ -144,7 +147,8 @@ def select_footage(context: StageContext, directory: Path) -> dict:
                 continue
             prepared = []
             contacts = []
-            for asset in candidates[:5]:
+            for asset in shortlist(candidates, shot.description, project_cache / "stock-previews",
+                                   clip=bool(settings.footage.get("clip_preselection", True))):
                 try:
                     path = download(asset.download, project_cache / "stock-media",
                                     ".jpg" if photo else ".mp4")
@@ -181,7 +185,7 @@ def select_footage(context: StageContext, directory: Path) -> dict:
                     continue
                 if reason == "watermark" or (settings.license_guard.get("enabled") and reason):
                     continue
-                chosen.append({"path": str(path), "credit": asset.credit(), **flags})
+                chosen.append({"path": str(path), "kind": asset.kind, "credit": asset.credit(), **flags})
                 used.add(asset.identity)
                 if photo or len(chosen) == 2:
                     break

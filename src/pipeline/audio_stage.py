@@ -79,6 +79,8 @@ def _cache_audio(
         except Exception as exc:  # noqa: BLE001 - a failed provider must not stop the chain
             reason = str(exc) if isinstance(exc, PipelineError) else type(exc).__name__
             LOGGER.warning("Озвучка %s: %s недоступен (%s)", language, provider, reason)
+            context.report(language, 0, f"Озвучка {language.upper()} · меняем голос",
+                           f"Ovoz {language.upper()} · boshqa ovoz", "retrying")
     raise PipelineError(f"Ни один голос для {language} не сработал. Повторите запуск через --resume")
 
 
@@ -117,7 +119,9 @@ def narration(context: StageContext, directory: Path) -> dict:
     results = []
     for index, version in enumerate(script.versions):
         language = version.language
-        LOGGER.info("Озвучка %s · %d из %d", language.upper(), index + 1, len(script.versions))
+        context.report(language, index * 100 // len(script.versions),
+                       f"Озвучка {language.upper()} · {index + 1} из {len(script.versions)}",
+                       f"Ovoz {language.upper()} · {index + 1}/{len(script.versions)}")
         normalization = normalize_uz if language == "uz" else normalize_ru
         originals = [scene.voiceover for scene in version.scenes]
         normalized = [normalization(text) for text in originals]

@@ -12,7 +12,7 @@ setup:
 	npm run --prefix renderer browser
 
 test:
-	$(PYTHON) -m ruff check src scripts tests
+	$(PYTHON) -m ruff check src scripts tests web
 	$(PYTHON) -m pytest -q
 	npm run --prefix renderer typecheck
 
@@ -28,4 +28,4 @@ video:
 	ulimit -n 8192 && $(PYTHON) -m pipeline.cli run --brief "$(BRIEF)"
 
 demo:
-	ulimit -n 8192 && $(PYTHON) -m pipeline.cli batch briefs/demo --mock
+	ulimit -n 8192 && $(PYTHON) -m pipeline.cli batch briefs --mock

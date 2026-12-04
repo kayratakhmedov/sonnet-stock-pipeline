@@ -5,6 +5,7 @@ import logging
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Lock
 from typing import Literal
 
 from .files import write_json
@@ -17,6 +18,7 @@ class ProgressLog:
     def __init__(self, directory: Path) -> None:
         self.latest = directory / "progress.json"
         self.journal = directory / "progress.jsonl"
+        self._lock = Lock()
 
     def recover(self) -> None:
         if not self.journal.exists() or not self.journal.stat().st_size:
@@ -48,9 +50,10 @@ class ProgressLog:
             "message_uz": message_uz,
             "timestamp": datetime.now(UTC).isoformat(),
         }
-        with self.journal.open("a", encoding="utf-8") as log:
-            log.write(json.dumps(event, ensure_ascii=False) + "\n")
-            log.flush()
-            os.fsync(log.fileno())
-        write_json(self.latest, event)
+        with self._lock:
+            with self.journal.open("a", encoding="utf-8") as log:
+                log.write(json.dumps(event, ensure_ascii=False) + "\n")
+                log.flush()
+                os.fsync(log.fileno())
+            write_json(self.latest, event)
         LOGGER.log(logging.ERROR if status == "error" else logging.INFO, "%s", message_ru)

@@ -2,14 +2,14 @@
 
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 from .cost_tracker import CostReport, CostTracker
 from .files import PipelineError, read_json, write_json
-from .progress import ProgressLog
+from .progress import ProgressLog, Status
 from .run_store import RunSnapshot, RunStore
 
 StageResult = dict[str, Any]
@@ -21,6 +21,12 @@ class StageContext:
     run_dir: Path
     results: dict[str, StageResult]
     cost: CostTracker
+    notify: Callable[[str, int, str, str, Status], None] | None = None
+
+    def report(self, substep: str, percent: int, ru: str, uz: str,
+               status: Status = "running") -> None:
+        if self.notify:
+            self.notify(substep, percent, ru, uz, status)
 
 
 @dataclass(frozen=True)
@@ -85,7 +91,17 @@ def execute(
             try:
                 with TemporaryDirectory(dir=directory, prefix=f".{stage.name}-") as scratch:
                     stage_dir = Path(scratch)
-                    result = stage.execute(context, stage_dir)
+                    def notify(
+                        substep: str, pct: int, ru: str, uz: str, status: Status, *,
+                        label: str = stage.name, lower: int = start_percent, upper: int = end_percent,
+                    ) -> None:
+                        progress.emit(
+                            stage=label, substep=substep, status=status, percent=pct,
+                            overall_percent=lower + (upper - lower) * pct // 100,
+                            message_ru=ru, message_uz=uz,
+                        )
+
+                    result = stage.execute(replace(context, notify=notify), stage_dir)
                     if not isinstance(result, dict):
                         raise PipelineError(f"Этап {stage.name} должен вернуть JSON-объект")
                     write_json(stage_dir / "result.json", result)

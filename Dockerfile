@@ -28,7 +28,7 @@ ARG INSTALL_MMS=0
 ARG INSTALL_ALIGNMENT=0
 RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then export PIP_CERT=/run/secrets/proxy_ca; fi && \
-    pip install --no-cache-dir '.[dev]' && \
+    pip install --no-cache-dir '.[dev,web]' && \
     if [ "$INSTALL_MMS" = 1 ]; then \
     pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3' && \
     pip install --no-cache-dir '.[mms]'; \
@@ -39,4 +39,4 @@ COPY . .
 RUN mkdir -p /data && chown -R node:node /app /data
 USER node
 EXPOSE 3000
-CMD ["make", "test"]
+CMD ["python", "-m", "web.app"]
