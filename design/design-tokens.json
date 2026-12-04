@@ -1,0 +1,209 @@
+{
+  "version": "1.1.0",
+  "identity": {
+    "technical_name": "Project_MediaGrid",
+    "design_system": "MediaGrid Design System",
+    "logo_name": "Parvoz",
+    "official_name": {
+      "uz": "Davlat organlari va taşkilotlari uçun raqamli mediakontent yaratiş platformasi",
+      "ru": "Платформа цифрового медиапроизводства для государственных органов и организаций",
+      "en": "Digital Media Production Platform for Government Institutions"
+    },
+    "logo_light": "design/assets/parvoz.svg",
+    "logo_dark": "design/assets/parvoz-inverse.svg"
+  },
+  "color": {
+    "primary": "#064382",
+    "navy": "#12304D",
+    "paper": "#FFFFFF",
+    "surface": "#F4F6F9",
+    "line": "#DCE2E9",
+    "border_control": "#C8D2DF",
+    "text": "#334155",
+    "muted": "#526277",
+    "subtle_blue": "#E8EFF8",
+    "nav_active_underline": "#B8CDE4",
+    "success": "#24734A",
+    "warning": "#815719",
+    "danger": "#B4232E",
+    "documentary_dark": "#101D2B",
+    "video_light_blue": "#315F91"
+  },
+  "font": {
+    "family": "Inter",
+    "fallback": [
+      "Noto Sans",
+      "Arial",
+      "sans-serif"
+    ],
+    "weights": [
+      400,
+      500,
+      600,
+      700
+    ]
+  },
+  "web": {
+    "default_locale": "uz",
+    "locales": [
+      "uz",
+      "ru",
+      "en"
+    ],
+    "main_sections": [
+      "create",
+      "materials"
+    ],
+    "navigation": {
+      "create": {
+        "uz": "Kontent yaratiş",
+        "ru": "Создание контента",
+        "en": "Create content",
+        "icon": "video"
+      },
+      "materials": {
+        "uz": "Materiallar",
+        "ru": "Материалы",
+        "en": "Materials",
+        "icon": "folder-open"
+      }
+    },
+    "radius_px": 5,
+    "base_spacing_px": 8,
+    "max_content_width_px": 1200,
+    "desktop_padding_px": 32,
+    "mobile_padding_px": 16,
+    "control_height_min_px": 44,
+    "font_px": {
+      "page_title": 28,
+      "section_title": 18,
+      "body": 16,
+      "label": 14,
+      "caption": 13
+    },
+    "header_logo_width_px": 64,
+    "login_logo_width_px": 90,
+    "login_max_width_px": 440,
+    "icon_px": 20,
+    "mobile_breakpoint_px": 720
+  },
+  "video": {
+    "layout_id": "editorial_motion_v1",
+    "width_px": 1080,
+    "height_px": 1920,
+    "fps": 30,
+    "duration_min_seconds": 30,
+    "duration_max_seconds": 120,
+    "default_languages": [
+      "uz",
+      "ru"
+    ],
+    "footage_reference": {
+      "duration_seconds": [
+        30,
+        45
+      ],
+      "distinct_clips": [
+        3,
+        5
+      ],
+      "strict_count": false
+    },
+    "minimum_main_video_fraction": 0.5,
+    "minimum_main_media_fraction": 0.65,
+    "semantic_accent_interval_seconds_reference": [
+      3,
+      6
+    ],
+    "fade_ms_reference": [
+      150,
+      250
+    ],
+    "end_card_seconds_reference": [
+      2,
+      4
+    ],
+    "safe_zone_reference_px": {
+      "left": 72,
+      "right": 900,
+      "top": 180,
+      "bottom": 1520
+    },
+    "font_px_ranges": {
+      "headline": [
+        68,
+        88
+      ],
+      "secondary": [
+        46,
+        58
+      ],
+      "caption": [
+        48,
+        56
+      ],
+      "stat": [
+        100,
+        150
+      ],
+      "agency_name": [
+        34,
+        38
+      ],
+      "ai_disclosure": [
+        32,
+        36
+      ]
+    },
+    "max_caption_lines": 2,
+    "agency_emblem_px_range": [
+      72,
+      84
+    ],
+    "components": [
+      "footage",
+      "photo",
+      "title",
+      "date",
+      "stat",
+      "steps",
+      "compare",
+      "document",
+      "key_message",
+      "map",
+      "end"
+    ],
+    "ai_disclosure": {
+      "uz": "Sun’iy intellekt yordamida tayyorlangan",
+      "ru": "Создано с помощью ИИ",
+      "en": "Created with AI assistance"
+    },
+    "ai_disclosure_icon": {
+      "uz": "SI",
+      "ru": "ИИ",
+      "en": "AI"
+    },
+    "include_platform_logo": false
+  },
+  "language_policy": {
+    "uz_display_script": "reformed_latin_2026",
+    "legal_reference": "https://lex.uz/uz/docs/8548754",
+    "law_date": "2026-10-21",
+    "effective_date": "2027-04-22",
+    "normalize_unicode": "NFC",
+    "new_letters": [
+      "Ö",
+      "ö",
+      "Ğ",
+      "ğ",
+      "Ş",
+      "ş",
+      "Ç",
+      "ç"
+    ],
+    "tutuq": "’",
+    "preserve_original_sources": true,
+    "accept_legacy_uz_input": true,
+    "tts_provider_specific_adapter": true
+  }
+}

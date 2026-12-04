@@ -1,0 +1,13 @@
+{
+  "version":"1.1.0",
+  "organizations":[{
+    "id":"demo-agency",
+    "names":{"uz":"Demo taşkilot (namuna)","ru":"Демонстрационная организация","en":"Demo Agency"},
+    "official_url":null,
+    "sources":[],
+    "verified_at":null,
+    "status":"demo",
+    "symbol":{"kind":"none","asset":null,"source_url":null,"permission_status":"not_applicable"},
+    "authorization_required":false
+  }]
+}
