@@ -1,0 +1,14 @@
+name: Pipeline checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the shared cloud image
+        run: docker build -t sonnet-pipeline-ci .
+      - name: Lint and test
+        run: docker run --rm sonnet-pipeline-ci make test

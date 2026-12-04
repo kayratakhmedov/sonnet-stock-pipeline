@@ -2,8 +2,9 @@ SHELL := /bin/bash
 PYTHON ?= python
 SMOKE_DIR ?= $(CURDIR)/runs/environment-check
 PROVIDER ?= edge
+BRIEF ?= briefs/demo-01.yaml
 
-.PHONY: setup test smoke-render smoke-voices
+.PHONY: setup test smoke-render smoke-voices video demo
 
 setup:
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -22,3 +23,9 @@ smoke-render:
 
 smoke-voices:
 	$(PYTHON) scripts/probe_voices.py --provider "$(PROVIDER)" "$(SMOKE_DIR)/voices"
+
+video:
+	ulimit -n 8192 && $(PYTHON) -m pipeline.cli run --brief "$(BRIEF)"
+
+demo:
+	ulimit -n 8192 && $(PYTHON) -m pipeline.cli batch briefs/demo --mock

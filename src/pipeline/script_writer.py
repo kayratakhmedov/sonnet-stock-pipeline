@@ -77,6 +77,10 @@ def _fixture(context: StageContext) -> Script:
             language=lang, scenes=scenes, hook_options=entry["hooks"], title=entry["hooks"][0],
             cta=entry["cta"], description=entry["description"], hashtags=entry["hashtags"],
         ))
+    for version in versions:
+        shift = (context.snapshot.variant - 1) % len(version.hook_options)
+        version.hook_options = version.hook_options[shift:] + version.hook_options[:shift]
+        version.title = version.hook_options[0]
     return Script(
         category=brief.content_category or "social", category_reason="Тематический демо-бриф",
         duration_sec=data["duration"] if brief.target_duration_sec == "auto"
@@ -151,6 +155,7 @@ def write_checked(
             "script_writer", WRITER, {
                 "brief": context.results["brief"], "corrections": corrections,
                 "previous": previous.model_dump(mode="json") if previous else None,
+                "variant": context.snapshot.variant,
             }, Script,
         )
         issues = _check_script(context, script)

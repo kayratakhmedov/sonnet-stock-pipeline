@@ -31,6 +31,7 @@ class Brief(BaseModel):
     agency: str = Field(default="Demo Agency", min_length=1)
     languages: list[Language] = Field(default_factory=lambda: ["uz", "ru"], min_length=1)
     voice: Literal["female", "male"] = "female"
+    variants: int = Field(default=1, ge=1, le=5, strict=True)
     task: str | None = None
     facts: str | None = None
     source_url: HttpUrl | None = None

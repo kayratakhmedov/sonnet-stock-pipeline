@@ -25,6 +25,7 @@ class RunSnapshot(BaseModel):
     brief: Brief
     settings: Settings
     language_override: Language | None = None
+    variant: int = 1
 
 
 class RunStore:
@@ -40,7 +41,7 @@ class RunStore:
         return directory
 
     def create(
-        self, brief: Brief, settings: Settings, *, lang: Language | None,
+        self, brief: Brief, settings: Settings, *, lang: Language | None, variant: int = 1,
     ) -> RunSnapshot:
         for name in ("runs", "cache", "output"):
             (self.home / name).mkdir(parents=True, exist_ok=True)
@@ -52,7 +53,7 @@ class RunStore:
             created_at=datetime.now(UTC),
             brief=brief.model_copy(update={"languages": [lang]}) if lang else brief,
             settings=settings,
-            language_override=lang,
+            language_override=lang, variant=variant,
         )
         write_json(directory / "run.json", snapshot.model_dump(mode="json"))
         return snapshot

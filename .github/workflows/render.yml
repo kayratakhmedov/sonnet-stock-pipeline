@@ -1,0 +1,89 @@
+name: Render short videos
+on:
+  workflow_dispatch:
+    inputs:
+      brief:
+        description: YAML brief path inside the repository
+        default: briefs/demo-01.yaml
+        required: true
+      mock:
+        description: Use a checked-in script fixture
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonnet-production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: run-data
+          key: pipeline-queue-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: pipeline-queue-${{ github.ref_name }}-
+      - name: Build pipeline image
+        run: docker build --build-arg INSTALL_MMS=1 --build-arg INSTALL_ALIGNMENT=1 -t sonnet-pipeline .
+      - name: Run requested brief or queue
+        env:
+          BRIEF_PATH: ${{ inputs.brief }}
+          MOCK_MODE: ${{ inputs.mock }}
+          EVENT_NAME: ${{ github.event_name }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          export PIPELINE_SCHEDULED=0
+          if [[ "$EVENT_NAME" == schedule ]]; then
+            export PIPELINE_SCHEDULED=1
+            command=(pipeline batch briefs/queue)
+          else
+            if [[ "$BRIEF_PATH" != briefs/*.yaml || "$BRIEF_PATH" == *..* ]]; then
+              echo "Provide a YAML path under briefs/" >&2
+              exit 1
+            fi
+            command=(pipeline run --brief "$BRIEF_PATH")
+            if [[ "$MOCK_MODE" == true ]]; then command+=(--mock); fi
+          fi
+          mkdir -p run-data
+          container=$(docker create --user root \
+            --env ANTHROPIC_API_KEY --env PEXELS_API_KEY --env PIXABAY_API_KEY \
+            --env COVERR_API_KEY --env GEMINI_API_KEY --env TELEGRAM_BOT_TOKEN \
+            --env TELEGRAM_CHAT_ID --env PIPELINE_SCHEDULED \
+            sonnet-pipeline sh -c 'chown -R node:node /data && exec runuser -u node -m -- "$@"' sh "${command[@]}")
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker cp run-data/. "$container:/data/"
+          result=0
+          docker start --attach "$container" || result=$?
+          docker cp "$container:/data/." run-data/
+          exit "$result"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonnet-packages-${{ github.run_number }}
+          path: |
+            run-data/output
+            run-data/batch-summary.json
+      - if: always() && github.event_name == 'schedule'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            run-data/runs
+            run-data/output
+            run-data/batch-state.json
+          key: pipeline-queue-${{ github.ref_name }}-${{ github.run_id }}

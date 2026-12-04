@@ -31,7 +31,15 @@ def parser() -> argparse.ArgumentParser:
     quick.add_argument("--facts", type=Path, help="Текстовый файл с фактами")
     quick.add_argument("--url", help="Ссылка на исходную страницу")
 
-    for command in (run, quick):
+    batch = commands.add_parser("batch", help="Обработать очередь YAML-брифов")
+    batch.add_argument("queue", type=Path)
+    revise = commands.add_parser("revise", help="Собрать новую версию с доработкой сцены")
+    revise.add_argument("--run", required=True)
+    revise.add_argument("--scene", type=int, required=True)
+    revise.add_argument("--note", required=True)
+    revise.add_argument("--text", default="")
+    telegram = commands.add_parser("telegram-sync", help="Получить решения Telegram")
+    for command in (run, quick, batch, revise, telegram):
         command.add_argument("--config", type=Path, help="Переопределения pipeline.yaml")
         command.add_argument("--style", type=Path, help="Переопределения style.yaml")
         command.add_argument("--home", type=Path, help="Каталог runs, cache и output")
@@ -80,12 +88,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         cli.error("для run требуется --brief или --resume")
 
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     try:
         root = project_root()
         settings = load_settings(root, config=args.config, style=args.style)
         if args.mock:
             settings.pipeline.llm.provider = "mock"
         store = RunStore(data_home(root, settings, args.home))
+        if args.command in {"batch", "revise", "telegram-sync"}:
+            from .approval_telegram import sync_telegram
+            from .automation import batch, revise
+
+            if args.command == "batch":
+                rows = batch(args.queue, store, settings, lang=args.lang, through=args.through)
+                for row in rows:
+                    LOGGER.info("%s · %s · %ss · $%s · %s", row["brief"], row["status"],
+                                row["seconds"], row["api_cost_usd"], row.get("output", ""))
+                print(json.dumps(rows, ensure_ascii=False))
+                return int(any(row["status"] == "error" for row in rows))
+            result = (revise(store, args.run, args.scene, args.note, label=args.text)
+                      if args.command == "revise" else {"decisions": sync_telegram(store.home)})
+            print(json.dumps(result, ensure_ascii=False))
+            return 0
         if args.command == "run" and args.resume:
             snapshot = resume_run(args, store, settings)
         else:
@@ -93,6 +118,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 load_brief(args.brief, agency=settings.style.agency)
                 if args.command == "run" else quick_brief(args, settings)
             )
+            if brief.variants > 1:
+                from .automation import make_variants
+
+                report = make_variants(store, settings, brief, lang=args.lang, through=args.through)
+                print(json.dumps(report, ensure_ascii=False))
+                return 0
             snapshot = store.create(brief, settings, lang=args.lang)
 
         LOGGER.info("Запуск %s", snapshot.run_id)
@@ -110,6 +141,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "completed_steps": result.completed,
             "reused_steps": result.reused,
             "api_cost_usd": total,
+            "output": (str(store.home / "output" / snapshot.run_id / "v1")
+                       if "package" in result.completed else None),
         }, ensure_ascii=False))
         return 0
     except ValidationError as exc:

@@ -3,7 +3,8 @@ services:
     build:
       context: .
       args:
-        INSTALL_MMS: "${INSTALL_MMS:-0}"
+        INSTALL_MMS: "${INSTALL_MMS:-1}"
+        INSTALL_ALIGNMENT: "${INSTALL_ALIGNMENT:-1}"
     env_file:
       - path: .env
         required: false

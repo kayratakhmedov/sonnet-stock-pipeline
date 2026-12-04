@@ -42,7 +42,7 @@ def splice(
     if left:
         filters.append(f"[0:v]trim=end_frame={left},setpts=PTS-STARTPTS[before]")
         segments.append("[before]")
-    filters.append("[1:v]setpts=PTS-STARTPTS[new]")
+    filters.append(f"[1:v]trim=end_frame={right - left},setpts=PTS-STARTPTS[new]")
     segments.append("[new]")
     if right < total:
         filters.append(f"[0:v]trim=start_frame={right},setpts=PTS-STARTPTS[after]")
@@ -51,7 +51,8 @@ def splice(
     ffmpeg("-loglevel", "error", "-i", str(source), "-i", str(replacement),
            "-filter_complex_threads", "1", "-filter_complex", ";".join(filters), "-map", "[out]",
            "-map", "0:a", "-c:a", "copy", "-c:v", "libx264", "-preset", "veryfast",
-           "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output), timeout=800)
+           "-crf", "19", "-pix_fmt", "yuv420p", "-r", "30", "-fps_mode", "cfr",
+           "-movflags", "+faststart", str(output), timeout=800)
 
 
 def render_revision(
