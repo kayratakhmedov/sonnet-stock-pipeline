@@ -70,7 +70,10 @@ def review_storyboard(context: StageContext, directory: Path) -> dict:
             "visual_mismatch and suggest a replacement. Flag distracting branding, dated technology, "
             "visible borders, weak composition or a poor vertical crop as visual_mismatch even when "
             "the subject fits. Prefer moving material in footage scenes and flag unjustified photo "
-            "substitutions. Judge the overall rubric only after all scenes.",
+            "substitutions. For a shot presented as coverage of a dated event, verify both the "
+            "visible detail and the source credit identifying the same event. Flag generic, "
+            "archival or unverified substitutes as visual_mismatch. Judge the overall rubric "
+            "only after all scenes.",
             {"rubric": rubric, "script": script.model_dump(mode="json"),
              "media": [{"scene": row["scene"], "kind": row["kind"], "reason": row.get("reason"),
                         "credits": [item["credit"] for item in row["items"]]} for row in scenes],
