@@ -5,6 +5,7 @@ import {
   useCurrentFrame, useVideoConfig,
 } from 'remotion';
 import {SceneIllustration, type Illustration} from './SceneIllustration';
+import {EditorialShort} from './EditorialShort';
 
 type Word = {text: string; start: number; end: number};
 type Shot = {from: number; to: number; asset: string | null; kind: string; motion: number};
@@ -23,6 +24,7 @@ export type Timeline = {
   badge: string;
   audio: string;
   endAt: number;
+  layout?: 'classic' | 'editorial';
   scenes: Scene[];
   words: Word[];
   captionPages?: {start: number; end: number; words: Word[]}[];
@@ -140,6 +142,13 @@ const Captions = ({video}: {video: Timeline}) => {
   if (!current || frame >= video.endAt) return null;
   const index = video.scenes.findIndex(scene => frame >= scene.from && frame < scene.to) + 1;
   const captionScale = video.captionOverrides?.[String(index)] ?? video.captionScale;
+  const vertical = video.height / video.width > 1.3;
+  if (video.layout === 'editorial') return <div style={{position: 'absolute', left: '8%',
+    right: vertical ? '14%' : '53%', top: vertical ? '77%' : '57%',
+    color: video.colors.navy, fontSize: Math.min(55, video.width * (vertical ? .049 : .025)) * captionScale,
+    lineHeight: 1.24, fontWeight: 600, overflowWrap: 'anywhere'}}>
+    {current.tokens.map(token => token.text).join('')}
+  </div>;
   return <div style={{position: 'absolute', left: '11%', width: '74%',
     bottom: video.height / video.width > 1.3 ? '22%' : '14%',
     color: video.colors.paper, fontWeight: 700, fontSize: Math.min(47, video.width * .045) * captionScale,
@@ -172,7 +181,8 @@ const FallbackIllustration = ({scene, accent}: {scene: Scene; accent: string}) =
   return active && !active.asset ? <SceneIllustration illustration={scene.illustration} accent={accent}/> : null;
 };
 
-export const Short9x16 = (video: Timeline) =>
+export const Short9x16 = (video: Timeline) => video.layout === 'editorial' ?
+  <EditorialShort video={video} captions={<Captions video={video}/>}/> :
   <AbsoluteFill style={{background: video.colors.navy, color: video.colors.paper,
     fontFamily: `"${video.font}", "Noto Sans", sans-serif`}}>
     {video.audio && <Audio src={staticFile(video.audio)}/>}

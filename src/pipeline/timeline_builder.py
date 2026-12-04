@@ -183,12 +183,14 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
     if not target.exists():
         shutil.copyfile(context.run_dir / "music" / voice["path"], target)
     source = context.results["brief"].get("source_url")
+    layout = style.video_layouts.get(lang, "classic")
     return {
         "width": width, "height": height, "frames": frames, "lang": lang, "audio": audio,
         "hook": version.hook_options[selected], "title": version.title,
         "agency": snapshot.brief.agency, "cta": version.cta, "badge": style.ai_badge[lang],
         "source": urlsplit(source).hostname if source else "", "endAt": end,
-        "scenes": scenes, "words": words, "colors": style.brand["colors"],
+        "scenes": scenes, "words": words, "layout": layout,
+        "colors": {**style.brand["colors"], **(style.editorial_colors if layout == "editorial" else {})},
         "captionPages": caption_pages(words, end / FPS),
         "font": style.brand["font"], "captionScale": 1, "showSteps": voice["duration"] > 60,
         "chapterCount": max((scene.chapter or 0 for scene in version.scenes), default=0),

@@ -7,6 +7,7 @@ from typing import Any, Literal
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from .brief_loader import Language
 from .cost_tracker import ModelPricing
 from .files import PipelineError, read_yaml
 
@@ -44,6 +45,8 @@ class StyleSettings(BaseModel):
 
     brand: dict[str, JsonValue]
     ai_badge: dict[str, str]
+    video_layouts: dict[Language, Literal["classic", "editorial"]] = Field(default_factory=dict)
+    editorial_colors: dict[str, str] = Field(default_factory=dict)
 
     @property
     def agency(self) -> str:
