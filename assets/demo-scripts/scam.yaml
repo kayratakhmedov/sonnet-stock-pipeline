@@ -1,0 +1,31 @@
+duration: 36
+illustrations: [null, end_call, card, null, phone]
+graphic_scenes: [5]
+visuals:
+  - close shot of a recipient listening to a phone call through wireless earbuds
+  - person ending a call with the handset or earbud controls
+  - person looking up information on a mobile phone with the screen out of view
+  - different recipient speaking on a separate call through wireless earbuds
+  - a plain action card telling viewers who shared a code to contact their bank immediately
+ru:
+  hooks: ["«Из банка. Назовите код»", "Банк просит код из СМС?", "Как проверить звонок из банка"]
+  cta: Позвоните в банк сами.
+  description: Что делать, если звонящий представился сотрудником банка и просит код из СМС.
+  hashtags: ["#ЦифроваяБезопасность", "#Демо"]
+  scenes:
+    - ["«Здравствуйте, я из банка. Назовите код из СМС». Если услышите такое, не спешите отвечать.", "«Из банка. Назовите код»"]
+    - ["Даже если вас торопят, код не называйте. Скажите, что сами позвоните в банк, и завершите разговор.", "Завершите разговор"]
+    - ["Теперь найдите номер сами. Посмотрите в официальном приложении банка или на обратной стороне карты.", "Найдите номер банка"]
+    - ["Позвоните по этому номеру и спросите прямо. «У меня только что просили код из СМС. Это звонили вы?»", "Проверьте звонок"]
+    - ["Если уже сообщили код, не ждите. Сразу свяжитесь со своим банком.", "Уже сообщили код?"]
+uz:
+  hooks: ["«Bankdanman. Kodni ayting»", "Bankdan qoʻngʻiroq boʻldimi?", "SMS-kodni telefonda soʻrashdimi?"]
+  cta: Bankka oʻzingiz qoʻngʻiroq qiling.
+  description: Oʻzini bank xodimi deb tanishtirib, SMS-kodni soʻragan odamga qanday javob berish kerak.
+  hashtags: ["#RaqamliXavfsizlik", "#Namoyish"]
+  scenes:
+    - ["«Assalomu alaykum, bankdanman. SMSdagi kodni ayting». Shunday qoʻngʻiroq boʻlsa, javob berishga shoshilmang.", "«Bankdanman. Kodni ayting»"]
+    - ["Sizni shoshiltirishsa ham, kodni aytmang. «Bankka oʻzim qoʻngʻiroq qilaman», deng va suhbatni tugating.", "Suhbatni tugating"]
+    - ["Endi raqamni oʻzingiz toping. Raqamni bankning rasmiy ilovasidan yoki kartangiz orqasidan topasiz.", "Bank raqamini toping"]
+    - ["Topgan raqamingizga qoʻngʻiroq qiling. «Hozirgina mendan SMSdagi kodni soʻrashdi. Bu qoʻngʻiroq sizlardan boʻldimi?» deb soʻrang.", "Qoʻngʻiroqni tekshiring"]
+    - ["Kodni aytib qoʻygan boʻlsangiz, kutmang. Bankingizga darhol xabar bering.", "Kodni aytib qoʻydingizmi?"]

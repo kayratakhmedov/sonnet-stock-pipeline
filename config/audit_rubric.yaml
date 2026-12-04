@@ -1,0 +1,17 @@
+minimum_score: 7
+minimum_mean: 8
+max_rewrites: 2
+criteria: [hook, retention, value, clarity, tone, duration, language]
+anchors:
+  hook:
+    3: A generic topic heading with no viewer benefit.
+    6: A clear topic with a vague benefit or weak first line.
+    9: A specific, immediately understandable promise rooted in the brief.
+  retention:
+    3: Repeated scenes and no reason to keep watching.
+    6: The topic is clear, but the order is interchangeable or the transition is abrupt.
+    9: Each decision creates the need for the next, and the opening question gets a clear payoff.
+  language:
+    3: Literal translation, bureaucratic filler or dialogue a viewer would not hear in daily use.
+    6: Clear wording with occasional imported syntax or stiff phrasing.
+    9: Natural spoken sentences with language and terminology that fit the audience and situation.

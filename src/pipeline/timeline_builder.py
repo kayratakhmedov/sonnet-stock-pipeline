@@ -1,0 +1,197 @@
+"""Create Remotion timelines with phrase and beat cuts for each language."""
+
+import shutil
+from functools import cache
+from itertools import pairwise
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .beat_detect import beats
+from .captions import caption_pages
+from .clip_trimmer import best_segment
+from .color_match import COLOR_TAGS, GRADE
+from .files import PipelineError
+from .footage_stage import audited_script
+from .media import duration, ffmpeg, probe
+from .runner import StageContext
+from .smart_crop import filters
+
+FPS = 30
+FORMATS = {"9x16": (1080, 1920), "16x9": (1920, 1080), "1x1": (1080, 1080)}
+
+
+def cuts_between(start: int, end: int, words: list[dict], grid: list[float], long: bool, *, fast: bool = False) -> list[int]:
+    boundaries = {round(word[key] * FPS) for word in words for key in ("start", "end")}
+    for beat in grid:
+        if not any(word["start"] < beat < word["end"] for word in words):
+            boundaries.add(round(beat * FPS))
+    cuts = [start]
+    limits = (60, 105) if long else (45, 75)
+    rhythm = (62, 51, 70, 57, 65) if not long else (82, 70, 94, 73)
+    if fast:
+        limits, rhythm = (36, 62), (47, 54, 40, 55)
+    minimum, maximum = limits
+    allowed = sorted(point for point in boundaries if start < point < end)
+
+    @cache
+    def fit(previous: int, index: int) -> tuple[int, ...] | None:
+        if end - previous <= maximum:
+            return (end,) if end - previous >= minimum else None
+        target = previous + rhythm[index]
+        candidates = [point for point in allowed if previous + minimum <= point <= previous + maximum]
+        for point in sorted(candidates, key=lambda point: (abs(target - point), point)):
+            tail = fit(point, (index + 1) % len(rhythm))
+            if tail is not None:
+                return point, *tail
+        return None
+
+    if ideal := fit(start, 0):
+        return [start, *ideal]
+    while end - cuts[-1] > limits[1]:
+        previous = cuts[-1]
+        target = previous + rhythm[(len(cuts) - 1) % len(rhythm)]
+        candidates = [point for point in boundaries
+                      if previous + limits[0] <= point <= min(previous + limits[1], end - 30)]
+        if not candidates:
+            candidates = [point for point in boundaries if previous + 18 <= point < end - 18]
+        if not candidates:
+            break
+        cuts.append(min(candidates, key=lambda point: (abs(target - point), point)))
+    return [*cuts, end]
+
+
+def _prepare_asset(item: dict, public: Path, name: str, kind: str, seconds: float,
+                   width: int, height: int) -> str:
+    source = Path(item["path"])
+    target = public / f"{name}{'.jpg' if kind == 'photo' else '.mp4'}"
+    if target.exists():
+        return target.name
+    stream = next((row for row in probe(source)["streams"] if row["codec_type"] == "video"), None)
+    minimum = 600 if kind == "photo" else 1080
+    if not stream or min(stream["width"], stream["height"]) < minimum:
+        raise PipelineError("У исходного кадра недостаточное разрешение")
+    focus = item.get("focus_x", .5)
+    start = 0.
+    if kind == "video":
+        source_length = _asset_duration(source)
+        if seconds > source_length + .04:
+            raise PipelineError("Видеофрагмент короче запланированного кадра")
+        start, focus = best_segment(source, source_length, seconds, item.get("focus_x", .5))
+        start = min(start, max(0., source_length - seconds - .03))
+    crop_retention = min((stream["width"] / stream["height"]) / (width / height),
+                         (width / height) / (stream["width"] / stream["height"]))
+    framing = filters(width, height, focus)
+    if crop_retention < .72 or stream["width"] < width or stream["height"] < height:
+        # Fit the original image over a soft extension when filling the frame would discard
+        # most of the subject or require enlarging a narrow, low-resolution crop.
+        framing = (
+            f"split[full][foreground];[full]scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},boxblur=22:2,eq=brightness=-0.12[background];"
+            f"[foreground]scale={width}:{height}:force_original_aspect_ratio=decrease:"
+            "force_divisible_by=2[content];[background][content]overlay=(W-w)/2:(H-h)/2"
+        )
+    if kind == "photo":
+        ffmpeg("-loglevel", "error", "-i", str(source), "-frames:v", "1", "-vf", framing, str(target))
+        return target.name
+    ffmpeg(
+        "-loglevel", "error", "-ss", str(start), "-i", str(source), "-an",
+        "-vf", f"{framing},{GRADE},fps=30,tpad=stop_mode=clone:stop_duration=0.15",
+        "-t", str(seconds + .034), "-c:v", "libx264", "-preset", "veryfast",
+        "-pix_fmt", "yuv420p", *COLOR_TAGS, str(target),
+    )
+    return target.name
+
+
+@cache
+def _asset_duration(path: Path) -> float:
+    return duration(path)
+
+
+def _scene_shots(footage: dict, points: list[int], public: Path, prefix: str,
+                 width: int, height: int) -> tuple[list[dict], str]:
+    items = footage["items"]
+    reason = footage.get("reason", "unknown")
+    if items and len(points) - 1 > len(items):
+        segments = len(items)
+        start, end = points[0], points[-1]
+        points = [start, *sorted({min(points[1:-1], key=lambda p: abs(p - (start + (end - start) * i / segments)))
+                                  for i in range(1, segments)}), end]
+    shots = []
+    for i, (left, right) in enumerate(pairwise(points)):
+        shot = {"from": left, "to": right, "asset": None, "kind": "kinetic",
+                "motion": (1, -.6, .2, 0)[i % 4], "credit": None}
+        if i < len(items):
+            item = items[i]
+            name = f"{prefix}-{i + 1}"
+            kind = item.get("kind", footage["kind"])
+            try:
+                actual_end = right
+                if kind == "video":
+                    actual_end = min(right, left + max(1, int(_asset_duration(Path(item["path"])) * FPS) - 2))
+                asset = _prepare_asset(item, public, name, kind, (actual_end - left) / FPS, width, height)
+                shot.update(kind=kind, asset=asset, credit=item["credit"])
+                if actual_end < right:
+                    shots.append({**shot, "to": actual_end})
+                    shot = {**shot, "from": actual_end, "kind": "kinetic", "asset": None, "credit": None}
+                    reason = "video_ends_before_scene"
+            except PipelineError:
+                shot.update(kind="kinetic", asset=None, credit=None)
+                reason = "preparation_failed"
+        shots.append(shot)
+    return shots, reason
+
+
+def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str) -> dict:
+    snapshot = context.snapshot
+    script = audited_script(context)
+    lang = voice["language"]
+    version = next(version for version in script.versions if version.language == lang)
+    width, height = FORMATS[aspect]
+    frames = round(voice["duration"] * FPS)
+    end = frames - round(voice["end_card"] * FPS)
+    style = snapshot.settings.style
+    audit = context.results["script_audit"]["audit"]
+    selected = audit["selected"].get(lang, 0)
+    use_illustrations = audit["status"] == "pass" or audit.get("mode") == "fixture"
+    original = context.run_dir / "music" / "original-bed.wav"
+    beat_source = original if original.is_file() else context.results["music"].get("music_file")
+    grid = (beats(Path(beat_source), voice["duration"], context.results["music"]["bpm"],
+                  original=original.is_file()) if beat_source else [])
+    scenes = []
+    words = []
+    for index, (scene, timed, footage) in enumerate(zip(
+        version.scenes, voice["scenes"], context.results["editor"]["scenes"], strict=True,
+    )):
+        start = 0 if not index else round(timed["start"] * FPS)
+        next_end = end if index == len(version.scenes) - 1 else round(voice["scenes"][index + 1]["start"] * FPS)
+        if next_end <= start:
+            raise PipelineError("Тайминг сцен озвучки выходит за пределы ролика")
+        scene_words = [{**word, "scene": index + 1} for word in timed["words"]]
+        if any(word["end"] > end / FPS + .001 for word in scene_words):
+            raise PipelineError("Последняя фраза озвучки пересекает финальную карточку")
+        words.extend(scene_words)
+        points = ([start, next_end] if footage["kind"] == "photo" and footage["items"]
+                  else cuts_between(start, next_end, scene_words, grid, voice["duration"] > 60))
+        shots, reason = _scene_shots(footage, points, public, f"{lang}-{aspect}-{index + 1}", width, height)
+        scenes.append({"from": start, "to": next_end, "label": scene.on_screen_text,
+                       "chapter": scene.chapter, "intent": scene.visual_intent, "shots": shots,
+                       "illustration": scene.illustration if use_illustrations
+                       and reason not in {"review_rejected", "demo_script_changed"} else None,
+                       "visualMode": scene.visual_mode, "mediaReason": reason})
+    audio = f"{lang}-mix.wav"
+    target = public / audio
+    if not target.exists():
+        shutil.copyfile(context.run_dir / "music" / voice["path"], target)
+    source = context.results["brief"].get("source_url")
+    layout = style.video_layouts.get(lang, "classic")
+    return {
+        "width": width, "height": height, "frames": frames, "lang": lang, "audio": audio,
+        "hook": version.hook_options[selected], "title": version.title,
+        "agency": snapshot.brief.agency, "cta": version.cta, "badge": style.ai_badge[lang],
+        "source": urlsplit(source).hostname if source else "", "endAt": end,
+        "scenes": scenes, "words": words, "layout": layout,
+        "colors": {**style.brand["colors"], **(style.editorial_colors if layout == "editorial" else {})},
+        "captionPages": caption_pages(words, end / FPS),
+        "font": style.brand["font"], "captionScale": 1, "showSteps": voice["duration"] > 60,
+        "chapterCount": max((scene.chapter or 0 for scene in version.scenes), default=0),
+    }

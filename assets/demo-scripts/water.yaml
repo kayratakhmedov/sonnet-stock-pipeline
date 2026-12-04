@@ -1,0 +1,53 @@
+duration: 96
+chapters: [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+illustrations: [tap, tap, tap, shower, fridge, fridge, bowl, bowl, laundry, laundry, laundry, null]
+graphic_scenes: [12]
+visuals:
+  - slow close up of a kitchen tap and water droplet
+  - inspection of a home plumbing fitting below a sink
+  - gentle medium shot of bathroom faucet being turned off
+  - shower controls and towel in a tidy bathroom
+  - empty drinking glass beside chilled water pitcher
+  - person opening refrigerator in kitchen
+  - plates being loaded into a household dishwasher
+  - close shot of a basin with a plate in a kitchen sink
+  - full washing machine drum in laundry room
+  - washing machine controls and load settings
+  - hand choosing a cold-water cycle on a washing machine control panel
+  - one actionable takeaway and the source address
+ru:
+  hooks: ["Где утекает вода дома?", "Где дома расходуется лишняя вода", "Начните с крана"]
+  cta: Попробуйте один совет сегодня.
+  description: Бытовые советы об экономии воды по материалам EPA WaterSense.
+  hashtags: ["#ЭкономияВоды", "#ПолезныеПривычки"]
+  scenes:
+    - ["Капает кран? Начните с него, а затем проверьте свои привычки в ванной, на кухне и во время стирки.", "С чего начать"]
+    - ["Осмотрите краны и трубы. Даже небольшая утечка расходует воду, пока кран закрыт, поэтому со временем потери накапливаются.", "Проверьте утечки"]
+    - ["В ванной начните с одной привычки. Закрывайте кран, пока чистите зубы или бреетесь, и открывайте его, когда нужно сполоснуть щётку или бритву.", "Закройте кран"]
+    - ["А что насчёт душа? Короткий душ обычно требует меньше воды, чем наполненная ванна, поэтому следите за тем, сколько времени проводите под водой.", "Следите за временем"]
+    - ["Сливаете воду, чтобы пошла холодная? Держите в холодильнике кувшин питьевой воды. Так прохладная вода будет под рукой сразу.", "Кувшин в холодильнике"]
+    - ["Продукты к завтрашнему ужину можно достать из морозилки с вечера. Оставьте их на ночь в холодильнике, чтобы не размораживать под струёй горячей воды.", "Размораживайте заранее"]
+    - ["Соскребите остатки еды с тарелок перед загрузкой, чтобы не ополаскивать их под краном. Запускайте посудомойку с полной загрузкой.", "Загрузите полностью"]
+    - ["Если моете вручную, можно поставить в раковину таз или закрыть слив пробкой. Тогда вода для мытья будет в ёмкости, и кран не придётся держать открытым всё время.", "Пользуйтесь ёмкостью"]
+    - ["Что делать, если белья мало? Если стирка может подождать, соберите полную загрузку. Тогда стиральную машину не придётся запускать для каждой небольшой порции.", "Соберите полную загрузку"]
+    - ["Бывает, что нужно постирать мало вещей. Если у вашей машины есть настройка уровня воды или размера загрузки, выберите вариант, подходящий для этой стирки.", "Настройте уровень воды"]
+    - ["Если вещь можно стирать в холодной воде, выберите этот режим. Тогда машина потратит меньше энергии на нагрев.", "Выберите холодную стирку"]
+    - ["Выберите одну привычку, которую легко попробовать сегодня. Полный список советов ищите по ссылке в описании ролика.", "Начните с привычки"]
+uz:
+  hooks: ["Uyda suv qayerda isrof boʻladi?", "Joʻmrakdan boshlaymizmi?", "Ishni joʻmrakdan boshlang"]
+  cta: Bugun bitta maslahatni sinab koʻring.
+  description: EPA WaterSense materiallari asosida uyda suvni tejash boʻyicha maslahatlar.
+  hashtags: ["#SuvniTejash", "#FoydaliOdatlar"]
+  scenes:
+    - ["Joʻmrakdan suv tomchilayaptimi? Avval uni tekshiring, keyin hammomda, oshxonada va kir yuvishda suvni qayerda tejash mumkinligini koʻrib chiqing.", "Qayerdan boshlash kerak"]
+    - ["Joʻmrak va quvurlarni tekshiring. Joʻmrak yopiq boʻlsa ham sizayotgan suv bekorga ketadi, vaqt oʻtishi bilan isrof koʻpayadi.", "Quvurlarni tekshiring"]
+    - ["Tish yuvayotganda yoki soqol olayotganda joʻmrakni yopib turing. Choʻtka yoki ustarani chayish kerak boʻlganda suvni yana oching.", "Joʻmrakni yoping"]
+    - ["Dush haqida nima deyish mumkin? Qisqa dush odatda suv toʻldirilgan vannadan kamroq suv talab qiladi, shuning uchun suv ostida qancha vaqt oʻtayotganiga eʼtibor bering.", "Vaqtga eʼtibor bering"]
+    - ["Suv soviguncha joʻmrakni ochiq qoldirasizmi? Ichimlik suvini koʻzada sovutkichga qoʻying. Shunda salqin suv tayyor turadi.", "Sovutkichdagi suv"]
+    - ["Ertangi ovqat uchun mahsulotni kechqurun muzxonadan olib, sovutkichga qoʻying. Mahsulot sovutkichda eriy boshlaydi, uni issiq suv oqimida ushlab turishga hojat qolmaydi.", "Oldindan eriting"]
+    - ["Likopchalarni joʻmrak ostida chayish oʻrniga ovqat qoldiqlarini qirib tashlang. Idish yuvish mashinasini toʻliq yuklab, keyin yoqing.", "Toʻliq yuklang"]
+    - ["Idishlarni qoʻlda yuvsangiz, rakovinaga togʻora qoʻying yoki suv chiqadigan teshikni berkiting. Shunda yuvish uchun suv idishda turadi va joʻmrak doim ochiq qolmaydi.", "Idishdan foydalaning"]
+    - ["Kir oz boʻlsa, nima qilasiz? Shoshilinch boʻlmasa, toʻliq yuk uchun yetarli kir yigʻing. Shunda ozgina kiyim uchun mashinani qayta-qayta ishlatmaysiz.", "Toʻliq yuklama toʻplang"]
+    - ["Baʼzan ozgina kiyim yuvish kerak boʻladi. Mashinada suv darajasi yoki yuklama hajmini tanlash sozlamasi boʻlsa, shu safargi yuvishga mos variantni belgilang.", "Suv darajasini belgilang"]
+    - ["Kiyimni sovuq suvda yuvish mumkin boʻlsa, shu rejimni tanlang. Shunda mashina suvni isitishga kamroq energiya sarflaydi.", "Sovuq suv rejimi"]
+    - ["Bugun sinab koʻrish oson boʻlgan bitta odatni tanlang. Maslahatlarning toʻliq roʻyxati video tavsifidagi havolada.", "Bitta odatdan boshlang"]

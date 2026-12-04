@@ -1,0 +1,31 @@
+duration: 32
+illustrations: [dog, distance, bowl, shelter, shelter]
+graphic_scenes: [2]
+visuals:
+  - medium shot of a stray dog outdoors
+  - simple diagram showing clear separation between a person and a stray dog
+  - close up of water bowl outdoors
+  - calm volunteer approaching an animal shelter
+  - animal shelter arrival with a volunteer by the entrance
+ru:
+  hooks: ["Бездомная собака. Как помочь?", "Увидели бездомную собаку", "Помощь начинается с простого"]
+  description: Простые и безопасные способы помочь бездомным животным.
+  hashtags: ["#ЗаботаОЖивотных", "#БезопаснаяПомощь"]
+  cta: Спросите в приюте, чем помочь.
+  scenes:
+    - ["Увидели бездомное животное? Прежде чем помочь, остановитесь и осмотритесь.", "Оцените ситуацию"]
+    - ["Если животное прячется, напугано или защищает детёнышей, сохраняйте дистанцию и не пытайтесь его гладить.", "Сохраняйте дистанцию"]
+    - ["Если это безопасно, оставьте миску с чистой водой там, где она никому не помешает.", "Чистая вода"]
+    - ["Свяжитесь с местным приютом или волонтёрами. Опишите, где вы видели животное и в каком оно состоянии.", "Свяжитесь с волонтёрами"]
+    - ["Хотите помогать регулярно? Узнайте у ближайшего приюта, какая помощь ему сейчас нужна.", "Спросите у приюта"]
+uz:
+  hooks: ["Qarovsiz itga qanday yordam beramiz?", "Koʻchada itni koʻrdingizmi", "Yordam oddiy qadamlardan boshlanadi"]
+  description: Qarovsiz hayvonlarga yordam berishning oddiy va xavfsiz usullari.
+  hashtags: ["#HayvonlargaYordam", "#XavfsizYordam"]
+  cta: Boshpanadan qanday yordam kerakligini soʻrang.
+  scenes:
+    - ["Qarovsiz hayvonni koʻrdingizmi? Yordam berishdan oldin toʻxtab, atrofga qarang.", "Vaziyatni baholang"]
+    - ["Hayvon qoʻrqqan, yashiringan yoki bolalarini himoya qilayotgan boʻlsa, yaqinlashmang va uni silashga urinmang.", "Masofani saqlang"]
+    - ["Xavfsiz boʻlsa, hech kimga xalaqit bermaydigan joyga idishda toza suv qoʻying.", "Toza suv"]
+    - ["Mahalliy boshpana yoki koʻngillilar bilan bogʻlaning. Hayvonni qayerda va qanday holatda koʻrganingizni ayting.", "Koʻngillilarga murojaat qiling"]
+    - ["Muntazam yordam bermoqchimisiz? Yaqin boshpanadan hozir qanday yordam kerakligini soʻrang.", "Boshpanadan soʻrang"]

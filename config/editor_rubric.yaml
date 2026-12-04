@@ -1,0 +1,9 @@
+minimum_score: 7
+minimum_mean: 8
+max_rewrites: 2
+criteria: [relevance, framing, color, pace, originality, type, call_to_action]
+check:
+  - Every scene has a unique well-matched clip, photo, or justified branded kinetic fallback.
+  - Respect word boundaries and allow pace to vary.
+  - Text, AI label and captions must remain in safe areas.
+  - Restrained compositing, coherent grade, no repeated stock IDs or generic clichés.

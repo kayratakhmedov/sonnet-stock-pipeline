@@ -1,0 +1,24 @@
+services:
+  pipeline:
+    build:
+      context: .
+      args:
+        INSTALL_MMS: "${INSTALL_MMS:-1}"
+        INSTALL_ALIGNMENT: "${INSTALL_ALIGNMENT:-1}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PIPELINE_HOME: /data
+      HF_HOME: /data/cache/huggingface
+    ports:
+      - "3000:3000"
+    volumes:
+      - pipeline-data:/data
+    ulimits:
+      nofile:
+        soft: 8192
+        hard: 8192
+
+volumes:
+  pipeline-data:
