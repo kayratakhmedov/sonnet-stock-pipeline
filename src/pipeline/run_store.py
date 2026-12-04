@@ -11,9 +11,10 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
+from .agency_registry import lookup
 from .brief_loader import Brief, Language, brief_slug
 from .files import PipelineError, read_json, write_json
-from .settings import Settings
+from .settings import Settings, project_root
 
 RUN_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -43,6 +44,10 @@ class RunStore:
     def create(
         self, brief: Brief, settings: Settings, *, lang: Language | None, variant: int = 1,
     ) -> RunSnapshot:
+        if brief.agency_id:
+            entry = lookup(project_root(), brief.agency_id)
+            if entry["status"] == "demo" and settings.pipeline.llm.provider != "mock":
+                raise PipelineError("Демонстрационная организация доступна в режиме черновика")
         for name in ("runs", "cache", "output"):
             (self.home / name).mkdir(parents=True, exist_ok=True)
         run_id = f"{brief_slug(brief)}-{uuid4().hex[:12]}"

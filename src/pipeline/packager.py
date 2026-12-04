@@ -65,6 +65,11 @@ def package_status(manifest: dict) -> str:
     return "done" if versions and all(entry["verdict"] in {"good", "excellent"} for entry in versions) else "draft"
 
 
+def latest_manifest(output: Path) -> dict | None:
+    manifests = [path for path in output.glob("v*/manifest.json") if path.parent.name[1:].isdigit()]
+    return read_json(max(manifests, key=lambda path: int(path.parent.name[1:]))) if manifests else None
+
+
 def package(context: StageContext, _directory: Path) -> dict:
     stage = context.run_dir / "final_audit"
     root = context.run_dir.parent.parent / "output" / context.snapshot.run_id
@@ -92,6 +97,10 @@ def package(context: StageContext, _directory: Path) -> dict:
             description = description_with_credits(body, timeline["badge"], credits)
             metadata = {
                 "id": context.snapshot.run_id, "language": lang, "format": aspect,
+                "layout": timeline.get("layout", "classic"),
+                "layout_version": timeline.get("layoutVersion"),
+                "organization": timeline.get("organization"),
+                "ai_disclosure": timeline["badge"],
                 "title": version.title, "description": description, "hashtags": version.hashtags,
                 "platforms": {
                     "youtube": {"title": version.title, "description": description,

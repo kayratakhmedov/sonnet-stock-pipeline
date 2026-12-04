@@ -29,6 +29,7 @@ class Brief(BaseModel):
 
     id: str | None = None
     agency: str = Field(default="Demo Agency", min_length=1)
+    agency_id: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,79}$")
     languages: list[Language] = Field(default_factory=lambda: ["uz", "ru"], min_length=1)
     voice: Literal["female", "male"] = "female"
     variants: int = Field(default=1, ge=1, strict=True)

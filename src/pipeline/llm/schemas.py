@@ -17,6 +17,27 @@ class Payload(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class EditorialAccent(Payload):
+    kind: Literal["title", "date", "stat", "steps", "compare", "document", "key_message"]
+    heading: str = Field(min_length=1, max_length=85)
+    value: str = Field(default="", max_length=64)
+    detail: str = Field(default="", max_length=110)
+    rows: list[Annotated[str, Field(min_length=1, max_length=66)]] = Field(default_factory=list, max_length=4)
+    evidence: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def validate_content(self) -> Self:
+        if self.kind in {"date", "stat"} and not all((self.value, self.detail, self.evidence)):
+            raise ValueError("Для даты или числа нужны значение, контекст и точная цитата из источника")
+        if self.kind == "document" and (not self.evidence or len(self.evidence) > 220):
+            raise ValueError("Фрагмент документа требует короткой точной цитаты")
+        if self.kind in {"steps", "compare"} and (
+            len(self.rows) < 2 or self.kind == "compare" and (len(self.rows) != 2 or not self.evidence)
+        ):
+            raise ValueError("Укажите подтверждённые шаги или две сопоставимые позиции")
+        return self
+
+
 class Scene(Payload):
     voiceover: Text
     on_screen_text: Text
@@ -27,6 +48,7 @@ class Scene(Payload):
     role: Literal["opening", "point", "example", "recap", "closing"] = "point"
     visual_mode: Literal["footage", "graphics"] = "footage"
     illustration: Illustration | None = None
+    accent: EditorialAccent | None = None
 
     @model_validator(mode="after")
     def short_screen_text(self) -> Self:

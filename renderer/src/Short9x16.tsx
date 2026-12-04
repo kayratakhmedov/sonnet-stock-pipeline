@@ -6,11 +6,16 @@ import {
 } from 'remotion';
 import {SceneIllustration, type Illustration} from './SceneIllustration';
 import {EditorialShort} from './EditorialShort';
+import {EditorialMotion} from './EditorialMotion';
 
-type Word = {text: string; start: number; end: number};
+type Word = {text: string; start: number; end: number; scene?: number};
 type Shot = {from: number; to: number; asset: string | null; kind: string; motion: number};
 type Scene = {from: number; to: number; label: string; shots: Shot[];
-  chapter?: number | null; illustration?: Illustration | null};
+  chapter?: number | null; illustration?: Illustration | null;
+  visualMode?: 'graphics' | 'footage';
+  accent?: {kind: 'title' | 'date' | 'stat' | 'steps' | 'compare' | 'document' | 'key_message';
+    heading: string; value: string; detail: string; rows: string[]; evidence: string;
+    source?: string | null; inFrame: number; outFrame: number; rowFrames?: number[]}};
 export type Timeline = {
   width: number;
   height: number;
@@ -21,10 +26,13 @@ export type Timeline = {
   agency: string;
   cta: string;
   source: string;
+  sourceUrl?: string | null;
   badge: string;
   audio: string;
   endAt: number;
-  layout?: 'classic' | 'editorial';
+  layout?: 'classic' | 'editorial' | 'editorial_motion_v1';
+  fonts?: Record<string, string>;
+  organization?: {name: string; asset?: string; demo_mark?: boolean} | null;
   scenes: Scene[];
   words: Word[];
   captionPages?: {start: number; end: number; words: Word[]}[];
@@ -181,7 +189,8 @@ const FallbackIllustration = ({scene, accent}: {scene: Scene; accent: string}) =
   return active && !active.asset ? <SceneIllustration illustration={scene.illustration} accent={accent}/> : null;
 };
 
-export const Short9x16 = (video: Timeline) => video.layout === 'editorial' ?
+export const Short9x16 = (video: Timeline) => video.layout === 'editorial_motion_v1' ?
+  <EditorialMotion timeline={video}/> : video.layout === 'editorial' ?
   <EditorialShort video={video} captions={<Captions video={video}/>}/> :
   <AbsoluteFill style={{background: video.colors.navy, color: video.colors.paper,
     fontFamily: `"${video.font}", "Noto Sans", sans-serif`}}>

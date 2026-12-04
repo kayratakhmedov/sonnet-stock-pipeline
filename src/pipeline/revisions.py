@@ -5,9 +5,11 @@ from itertools import pairwise
 from pathlib import Path
 
 from .audio_stage import BED_GAIN, render_mix
+from .design_system import LAYOUT, design_tokens
 from .files import PipelineError, write_json
 from .media import ffmpeg
 from .render import render_video
+from .settings import project_root
 from .timeline_builder import FPS, _scene_shots, cuts_between
 
 
@@ -29,6 +31,14 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
         return 0, min(60, scene["to"])
     if new_label:
         scene["label"] = new_label
+        if timeline.get("layout") == LAYOUT:
+            accent = scene.get("accent")
+            if accent and accent["kind"] in {"title", "key_message"}:
+                accent["heading"] = new_label
+            elif not accent:
+                scene["accent"] = {"kind": "key_message", "heading": new_label, "value": "",
+                                   "detail": "", "rows": [], "evidence": "", "inFrame": scene["from"],
+                                   "outFrame": min(scene["to"], scene["from"] + FPS * 4)}
     if action == "replace_clip":
         scene["illustration"] = None
         for shot in scene["shots"]:
@@ -56,9 +66,11 @@ def install_replacement(timeline: dict, number: int, items: list[dict], public: 
         scene["mediaReason"] = "no_replacement"
         return
     points = [scene["from"], *(shot["to"] for shot in scene["shots"])]
+    matte = (design_tokens(project_root())["color"]["documentary_dark"]
+             if timeline.get("layout") == LAYOUT else None)
     scene["shots"], scene["mediaReason"] = _scene_shots(
         {"items": items, "kind": items[0]["kind"], "reason": "review_replacement"}, points,
-        public, name, timeline["width"], timeline["height"],
+        public, name, timeline["width"], timeline["height"], matte=matte,
     )
 
 

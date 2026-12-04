@@ -1,8 +1,10 @@
 """Segment caption cues consistently in the rendered video and in the SRT."""
 
+from collections.abc import Callable
 
 
-def caption_pages(words: list[dict], end: float | None = None) -> list[dict]:
+def caption_pages(words: list[dict], end: float | None = None, *,
+                  fits: Callable[[list[dict]], bool] | None = None) -> list[dict]:
     pages = []
     current = []
     for word in words:
@@ -13,6 +15,7 @@ def caption_pages(words: list[dict], end: float | None = None) -> list[dict]:
             or len(current) >= 6
             or sum(len(token["text"]) + 1 for token in current) + len(word["text"]) > 55
             or word["end"] - current[0]["start"] > 2.5
+            or (fits is not None and not fits([*current, word]))
         ):
             pages.append(current)
             current = []

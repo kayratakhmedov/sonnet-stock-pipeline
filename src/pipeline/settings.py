@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from .brief_loader import Language
 from .cost_tracker import ModelPricing
+from .design_system import LAYOUT, design_revision, design_tokens
 from .files import PipelineError, read_yaml
 
 
@@ -45,8 +46,9 @@ class StyleSettings(BaseModel):
 
     brand: dict[str, JsonValue]
     ai_badge: dict[str, str]
-    video_layouts: dict[Language, Literal["classic", "editorial"]] = Field(default_factory=dict)
+    video_layouts: dict[Language, Literal["classic", "editorial", "editorial_motion_v1"]] = Field(default_factory=dict)
     editorial_colors: dict[str, str] = Field(default_factory=dict)
+    design_revision: str | None = None
 
     @property
     def agency(self) -> str:
@@ -66,7 +68,7 @@ def project_root() -> Path:
     for path in (package_root, Path.cwd(), *Path.cwd().parents):
         if (path / "config/pipeline.yaml").is_file() and (path / "config/style.yaml").is_file():
             return path
-    raise PipelineError("Запустите команду из репозитория Sonnet Stock Pipeline")
+    raise PipelineError("Запустите команду из репозитория Project_MediaGrid")
 
 
 def merge_settings(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
@@ -105,6 +107,14 @@ def load_settings(
         pipeline_data = merge_settings(pipeline_data, read_yaml(config))
     if style is not None:
         style_data = merge_settings(style_data, read_yaml(style))
+    if LAYOUT in style_data.get("video_layouts", {}).values():
+        tokens = design_tokens(root)
+        style_data["design_revision"] = design_revision(root)
+        footage = pipeline_data.setdefault("footage", {})
+        for setting, key in (("minimum_video_fraction", "minimum_main_video_fraction"),
+                             ("minimum_media_fraction", "minimum_main_media_fraction")):
+            limit = tokens["video"][key]
+            footage[setting] = max(limit, footage.get(setting, limit))
     reject_secrets(pipeline_data)
     reject_secrets(style_data)
     return Settings.model_validate({"pipeline": pipeline_data, "style": style_data})

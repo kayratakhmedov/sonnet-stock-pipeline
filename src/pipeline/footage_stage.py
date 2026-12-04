@@ -28,6 +28,7 @@ from .media import ffmpeg, probe
 from .runner import Stage, StageContext
 from .script_writer import fixture_topic
 from .settings import project_root
+from .uz_language import search_key
 
 LOGGER = logging.getLogger(__name__)
 ADAPTERS = {cls.name: cls for cls in (Pexels, Pixabay, Coverr, Storyblocks)}
@@ -217,8 +218,10 @@ def _demo_footage(context: StageContext, directory: Path) -> dict:
         entry = by_scene.get(number)
         reviewed_script = all(
             number <= len(fixture[v.language]["scenes"])
-            and [v.scenes[number - 1].voiceover, v.scenes[number - 1].on_screen_text]
-            == fixture[v.language]["scenes"][number - 1]
+            and [search_key(value) if v.language == "uz" else value
+                 for value in (v.scenes[number - 1].voiceover, v.scenes[number - 1].on_screen_text)]
+            == [search_key(value) if v.language == "uz" else value
+                for value in fixture[v.language]["scenes"][number - 1]]
             and v.scenes[number - 1].visual_intent == fixture["visuals"][number - 1]
             for v in versions
         )
