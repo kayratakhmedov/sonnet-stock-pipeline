@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sonnet-stock-pipeline"
+version = "0.1.0"
+description = "Cloud pipeline for bilingual public-service short videos"
+requires-python = ">=3.11"
+dependencies = [
+  "edge-tts==7.4.2",
+  "anthropic>=0.80,<1",
+  "beautifulsoup4>=4.12,<5",
+  "readability-lxml>=0.8,<1",
+  "pillow>=11,<13",
+  "num2words>=0.5,<1",
+  "numpy>=1.26,<3",
+  "opencv-python-headless>=4.10,<5",
+  "httpx>=0.28,<1",
+  "PyYAML>=6,<7",
+  "pydantic>=2.11,<3",
+  "python-dotenv>=1.1,<2",
+]
+
+[project.scripts]
+pipeline = "pipeline.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+mms = ["transformers>=4.51,<5"]
+alignment = ["faster-whisper>=1.1,<2"]
+azure = ["azure-cognitiveservices-speech>=1.43,<2"]
+vision = ["open-clip-torch>=2.30,<4"]
+web = ["gradio>=5.40,<6", "huggingface-hub>=0.34,<1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100

@@ -1,0 +1,140 @@
+from pipeline.captions import caption_pages
+from pipeline.packager import srt
+from pipeline.revisions import apply_revision
+from pipeline.timeline_builder import cuts_between
+
+
+def test_subtitles_preserve_display_text_and_timing():
+    content = srt([{"text": "Oʻzbekcha", "start": 0.340, "end": 0.9},
+                   {"text": "ovoz", "start": 0.9, "end": 1.2}])
+    assert content == "1\n00:00:00,340 --> 00:00:01,340\nOʻzbekcha ovoz\n"
+
+
+def test_captions_do_not_show_next_scene_or_hold_through_pause():
+    pages = caption_pages([{"text": "Алло?", "start": 0.15, "end": .39, "scene": 1},
+                           {"text": "Слушаю.", "start": 1.6, "end": 1.9, "scene": 2}], 2.1)
+    assert len(pages) == 2
+    assert pages[0]["end"] < 1
+    assert pages[1]["end"] == 2.1
+
+
+def test_cut_planning_avoids_short_tail_when_boundaries_allow():
+    assert cuts_between(0, 138, [], [2.0, 2.3, 4.1], False) == [0, 69, 138]
+
+
+def test_revision_targets_only_one_scene():
+    timeline = {"scenes": [
+        {"from": 0, "to": 200, "label": "One", "shots": [{"kind": "video", "asset": "a"}]},
+        {"from": 200, "to": 400, "label": "Two",
+         "shots": [{"kind": "video", "asset": "b", "credit": {"id": "old"}}]},
+    ]}
+    assert apply_revision(timeline, 2, "replace_clip", new_label="Water") == (200, 400)
+    assert timeline["scenes"][0]["shots"][0]["asset"] == "a"
+    assert timeline["scenes"][1]["shots"][0]["asset"] is None
+    assert timeline["scenes"][1]["shots"][0]["credit"] is None
+
+
+def test_media_inventory_counts_actual_frames_and_exposes_missing_scene(tmp_path):
+    from pipeline.timeline_builder import _scene_shots
+    from pipeline.visual_review import coverage_issues, media_coverage
+
+    shots, reason = _scene_shots(
+        {'kind': 'kinetic', 'items': [], 'reason': 'no_stock_credentials'},
+        [0, 60], tmp_path, 'ru', 1080, 1920,
+    )
+    timeline = {'scenes': [
+        {'shots': shots, 'mediaReason': reason, 'visualMode': 'footage'},
+        {'shots': [{'from': 60, 'to': 120, 'kind': 'photo', 'asset': 'dog.jpg'}], 'visualMode': 'footage'},
+        {'shots': [{'from': 120, 'to': 270, 'kind': 'video', 'asset': 'tap.mp4'}], 'visualMode': 'footage'},
+    ]}
+    coverage = media_coverage(timeline)
+    assert coverage['frames'] == {'video': 150, 'photo': 60, 'graphics': 60}
+    assert coverage['scenes'][0]['reason'] == 'no_stock_credentials'
+    assert coverage_issues(coverage, {}) == ['Нет запланированного видеоряда в сценах 1']
+
+
+def test_storyboard_requires_a_unique_judgment_for_every_scene():
+    from pipeline.llm.schemas import SceneReview, VisualReview
+    from pipeline.visual_review import visual_review_issues
+
+    review = VisualReview(scores=[], revisions=[], scenes=[
+        SceneReview(scene=1, outcome='pass', evidence='A dog is visible.'),
+        SceneReview(scene=1, outcome='pass', evidence='A dog is visible.'),
+        SceneReview(scene=3, outcome='visual_mismatch', evidence='The shot shows a sink.',
+                    correction='Show a safe distance.'),
+    ])
+    issues = visual_review_issues(review, 3)
+    assert 'каждую сцену' in issues[0]
+    assert issues[1] == 'Сцена 3: Show a safe distance.'
+
+
+def test_short_movie_tail_uses_graphics_without_freezing_footage(tmp_path, monkeypatch):
+    from pipeline.timeline_builder import _scene_shots
+
+    monkeypatch.setattr('pipeline.timeline_builder._asset_duration', lambda path: 2.0)
+    monkeypatch.setattr('pipeline.timeline_builder._prepare_asset', lambda *args: 'tap.mp4')
+    source = {'kind': 'video', 'path': 'source.webm', 'credit': {'provider': 'commons_demo', 'id': 'tap'}}
+    shots, reason = _scene_shots({'kind': 'video', 'items': [source], 'reason': 'curated_demo'},
+                                 [0, 60, 120, 180], tmp_path, 'test', 1080, 1920)
+    assert [(shot['kind'], shot['from'], shot['to']) for shot in shots] == [
+        ('video', 0, 58), ('kinetic', 58, 180),
+    ]
+    assert reason == 'video_ends_before_scene' and shots[1]['asset'] is None
+
+
+def test_final_audit_rejects_all_graphics_even_with_perfect_scores(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from pipeline.brief_loader import Brief
+    from pipeline.cost_tracker import CostTracker
+    from pipeline.files import write_json
+    from pipeline.final_audit import CRITERIA, audit_final
+    from pipeline.llm.schemas import Criterion, SceneReview, VisualReview
+    from pipeline.run_store import RunStore
+    from pipeline.runner import StageContext
+    from pipeline.script_writer import _fixture
+    from pipeline.settings import load_settings
+
+    settings = load_settings(Path(__file__).resolve().parents[1])
+    store = RunStore(tmp_path)
+    snapshot = store.create(Brief(task="Помощь бездомным животным"), settings, lang="ru")
+    run = store.directory(snapshot.run_id)
+    cost = CostTracker(run / 'cost.json', {}, warn_prompt_tokens=90_000)
+    context = StageContext(snapshot, run, {}, cost)
+    script = _fixture(context)
+    version = script.versions[0]
+    decisions = [SceneReview(scene=i, outcome='pass', evidence=scene.voiceover,
+                             visual_evidence='Проверка запланированного изображения')
+                 for i, scene in enumerate(version.scenes, 1)]
+    perfect = VisualReview(scores=[Criterion(criterion=c, score=10, reason='Test') for c in CRITERIA],
+                           revisions=[], scenes=decisions)
+    timeline = {'cta': version.cta, 'words': [], 'scenes': [
+        {'visualMode': 'footage', 'shots': [
+            {'from': i * 150, 'to': (i + 1) * 150, 'kind': 'kinetic', 'asset': None},
+        ]} for i, scene in enumerate(version.scenes)
+    ]}
+    (run / 'qc').mkdir()
+    (run / 'final_audit').mkdir()
+    write_json(run / 'qc' / 'ru.json', timeline)
+    context.results.update(
+        script_audit={'script': script.model_dump(), 'audit': {'status': 'pass', 'history': [
+            {'languages': [{'language': 'ru', 'selected_hook': 0, 'hook_reason': 'Test',
+                            'scores': [], 'corrections': [], 'scenes': [s.model_dump() for s in decisions]}]},
+        ]}},
+        editor={'status': 'pass', 'history': [perfect.model_dump()]},
+        footage={'providers': []},
+        music={'versions': [{'language': 'ru', 'provider': 'edge'}]},
+        qc={'versions': [{'file': 'ru.mp4', 'path': 'render/ru.mp4', 'language': 'ru',
+                          'timeline': 'ru.json', 'sheet': 'sheet.jpg', 'checks': [{'status': 'pass'}]}]},
+    )
+
+    class Auditor:
+        def ask(self, role, prompt, payload, schema, *, images):
+            assert payload['coverage']['frames']['video'] == 0
+            return perfect
+
+    monkeypatch.setattr('pipeline.final_audit.Claude', lambda *args: Auditor())
+    entry, = audit_final(context, run / 'final_audit')['versions']
+    assert entry['verdict'] == 'needs_human'
+    assert 'Недостаточно времени с видео или фото' in entry['issues']
+    assert entry['history'][0]['scores'][0]['score'] == 10

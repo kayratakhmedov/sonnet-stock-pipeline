@@ -1,0 +1,66 @@
+name: Environment smoke checks
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build shared image
+        run: docker build --build-arg INSTALL_MMS=0 --build-arg INSTALL_ALIGNMENT=0 -t sonnet-stage0 .
+      - name: Lint, test and render
+        run: |
+          container=$(docker create sonnet-stage0 make test smoke-render SMOKE_DIR=/data/checks)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker start --attach "$container"
+          mkdir -p smoke-output
+          docker cp "$container:/data/checks/." smoke-output/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cloud-render-smoke
+          path: smoke-output/
+          if-no-files-found: error
+
+  voices:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [edge, gemini, mms]
+    env:
+      VOICE_PROVIDER: ${{ matrix.provider }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build shared image
+        run: |
+          install_mms=0
+          if [[ "$VOICE_PROVIDER" == mms ]]; then install_mms=1; fi
+          docker build --build-arg "INSTALL_MMS=$install_mms" --build-arg INSTALL_ALIGNMENT=0 -t sonnet-stage0 .
+      - name: Check Uzbek and Russian speech
+        env:
+          GEMINI_API_KEY: ${{ matrix.provider == 'gemini' && secrets.GEMINI_API_KEY || '' }}
+        run: |
+          mkdir -p voice-output
+          container=$(docker create --env GEMINI_API_KEY sonnet-stage0 make smoke-voices \
+            "PROVIDER=$VOICE_PROVIDER" SMOKE_DIR=/data/checks)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          result=0
+          docker start --attach "$container" || result=$?
+          docker cp "$container:/data/checks/voices/." voice-output/
+          exit "$result"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-smoke-${{ matrix.provider }}
+          path: voice-output/

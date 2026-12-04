@@ -1,0 +1,86 @@
+tts:
+  provider: auto
+  fallback_chain: [edge, gemini, mms]
+  rate: "+8%"
+  azure:
+    voices:
+      uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
+      ru: {female: ru-RU-SvetlanaNeural, male: ru-RU-DmitryNeural}
+  edge:
+    voices:
+      uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
+      ru: {female: ru-RU-SvetlanaNeural, male: ru-RU-DmitryNeural}
+  gemini:
+    model: gemini-3.8-flash-lite-tts
+    voices: {female: Kore, male: Charon}
+  mms:
+    models:
+      uz: facebook/mms-tts-uzb-script_cyrillic
+      ru: facebook/mms-tts-rus
+
+license_guard:
+  enabled: false
+  pexels_no_people_for: [policy]
+
+publish:
+  enabled: false
+
+storage:
+  home: null
+
+llm:
+  models:
+    script_writer: claude-haiku-5-5
+    fact_guard: claude-haiku-5-5
+    script_audit: claude-haiku-5-5
+    shot_planner: claude-haiku-5-5
+    clip_ranker: claude-haiku-5-5
+    editor_review: claude-haiku-5-5
+    qc: claude-haiku-5-5
+    final_audit: claude-haiku-5-5
+  effort:
+    script_writer: high
+    fact_guard: high
+    script_audit: high
+    shot_planner: high
+    clip_ranker: high
+    editor_review: high
+    qc: high
+    final_audit: high
+  output_tokens:
+    script_writer: 24576
+    fact_guard: 24576
+    script_audit: 24576
+    clip_ranker: 16384
+    editor_review: 16384
+    final_audit: 16384
+  warn_prompt_tokens: 90000
+  use_batch_for_scheduled: true
+  pricing:
+    # USD per million tokens, Global routing.
+    # https://platform.claude.com/docs/en/about-claude/pricing
+    claude-haiku-5-5:
+      standard:
+        input: "0.10"
+        output: "0.50"
+        cache_write_5m: "0.125"
+        cache_write_1h: "0.20"
+        cache_read: "0.01"
+      long_prompt_over_tokens: 100000
+      long_prompt:
+        input: "0.50"
+        output: "2.50"
+        cache_write_5m: "0.625"
+        cache_write_1h: "1.00"
+        cache_read: "0.05"
+      batch_multiplier: "0.5"
+
+footage:
+  providers: [pexels, pixabay, coverr]
+  min_score: 8
+  min_craft_score: 8
+  minimum_media_fraction: 0.65
+  minimum_video_fraction: 0.50
+
+output:
+  formats: [9x16]
