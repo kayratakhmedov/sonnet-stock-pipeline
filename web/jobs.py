@@ -17,12 +17,12 @@ from pipeline.brief_loader import Brief
 from pipeline.cost_tracker import CostTracker
 from pipeline.files import EditorialHold, PipelineError, read_json, write_json
 from pipeline.llm.schemas import Script
-from pipeline.packager import package_status
+from pipeline.packager import latest_manifest, package_status
 from pipeline.production import STAGES, pipeline_stages
 from pipeline.progress import ProgressLog
 from pipeline.run_store import RunStore
 from pipeline.runner import StageContext, execute
-from pipeline.script_writer import audit_stage, check_facts, write_checked
+from pipeline.script_writer import audit_stage, check_facts, normalize_script_display, write_checked
 from pipeline.settings import Settings
 
 LOGGER = logging.getLogger(__name__)
@@ -148,9 +148,12 @@ class Jobs:
                                 scene.takeaway = label
                     for version in script.versions:
                         for i in changed_scenes:
-                            version.scenes[i].illustration = None
+                            scene = version.scenes[i]
+                            scene.illustration = None
+                            if scene.accent and scene.accent.kind in {"title", "key_message"}:
+                                scene.accent.heading = scene.on_screen_text
                     try:
-                        script = Script.model_validate(script.model_dump())
+                        script = normalize_script_display(context, Script.model_validate(script.model_dump()))
                     except ValidationError as exc:
                         raise PipelineError("Проверьте язык, длину и заполнение сцен") from exc
                     facts = check_facts(context, script)
@@ -185,11 +188,11 @@ class Jobs:
         return self.submit(run_id, lambda: revise(self.store, run_id, scene, note, label=label, label_uz=label_uz),
                            final="done", operation=operation)
 
-    def approve(self, run_id: str) -> str:
+    def approve(self, run_id: str, expected_version: int | None = None) -> str:
         with self.store.lock(run_id) as directory:
             if not (directory / "package/result.json").is_file():
                 raise PipelineError("Дождитесь готового ролика")
-            save_decision(directory, "approved")
+            save_decision(directory, "approved", expected_version=expected_version)
         return run_id
 
     def remake(self, run_id: str) -> str:
@@ -238,9 +241,4 @@ class Jobs:
         return {"status": "queued"}
 
     def manifest(self, run_id: str) -> dict | None:
-        root = self.store.home / "output" / run_id
-        if root.is_dir():
-            candidates = [p for p in root.glob("v*/manifest.json") if p.parent.name[1:].isdigit()]
-            if candidates:
-                return read_json(max(candidates, key=lambda p: int(p.parent.name[1:])))
-        return None
+        return latest_manifest(self.store.home / "output" / run_id)

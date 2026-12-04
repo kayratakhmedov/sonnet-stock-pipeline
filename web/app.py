@@ -9,14 +9,16 @@ from pathlib import Path
 import gradio as gr
 import uvicorn
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
+from pipeline.design_system import design_tokens
 from pipeline.files import PipelineError, read_json
 from pipeline.run_store import RunStore
 from pipeline.settings import data_home, load_settings, project_root
+from pipeline.uz_language import display_uz
 
 from .jobs import Jobs
+from .mediagrid import ProtectedStatic, Sessions, mount_surface
 from .progress import events, strip
 
 TEXT = {
@@ -345,15 +347,24 @@ def create_app() -> FastAPI:
     output = store.home / "output"
     output.mkdir(parents=True, exist_ok=True)
     jobs = Jobs(store, settings, mock_offered=os.getenv("PIPELINE_WEB_MOCK") == "1")
-    api = FastAPI(title="Sonnet Stock Pipeline", docs_url=None, redoc_url=None, openapi_url=None)
+    names = design_tokens(root)["identity"]["official_name"]
+    for language in ("uz", "ru"):
+        if language == "uz":
+            TEXT[language].update({key: display_uz(value) for key, value in TEXT[language].items()})
+            for key, choices in OPTION_TEXT[language].items():
+                OPTION_TEXT[language][key] = [(display_uz(label), value) for label, value in choices]
+        TEXT[language]["brand"] = names[language]
+    api = FastAPI(title=names["uz"], docs_url=None, redoc_url=None, openapi_url=None)
     mount = os.getenv("PIPELINE_WEB_MOUNT", "/")
-    gr.mount_gradio_app(api, build_desk(jobs), path=mount, auth=(username, password),
+    sessions = Sessions(username, password, secure=os.getenv("WEB_SECURE_COOKIES") == "1")
+    mount_surface(api, jobs, root, mount, sessions)
+    gr.mount_gradio_app(api, build_desk(jobs), path=mount, auth_dependency=sessions.current_user,
                         allowed_paths=[str(output)], max_file_size="100mb",
-                        show_api=False, show_error=True)
+                        show_api=False, show_error=False)
     if evidence_root := os.getenv("PIPELINE_PREVIEW_FILES"):
         if mount == "/":
             raise RuntimeError("Для страницы артефактов укажите отдельный путь интерфейса")
-        api.mount("/", StaticFiles(directory=evidence_root, html=True), name="artifacts")
+        api.mount("/", ProtectedStatic(sessions, directory=evidence_root, html=True), name="artifacts")
     return api
 
 
