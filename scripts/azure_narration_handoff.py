@@ -13,7 +13,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from pipeline.files import PipelineError
 from pipeline.tts import azure
 
-VOICES = {"ru": "ru-RU-DmitryNeural", "uz": "uz-UZ-SardorNeural"}
+VOICES = {"ru": "ru-RU-Masha:MAI-Voice-2-Flash", "uz": "uz-UZ-MadinaNeural"}
 
 
 class RejectRedirects(HTTPRedirectHandler):
@@ -35,6 +35,14 @@ def check_azure_authorization() -> None:
         raise SystemExit(f"Microsoft Speech token endpoint returned HTTP {error.code}.") from None
     os.environ["AZURE_SPEECH_KEY"] = key
     os.environ["AZURE_SPEECH_REGION"] = region
+
+    voices_url = f"https://{region}.tts.speech.microsoft.com/cognitiveservices/voices/list"
+    request = Request(voices_url, headers={"Ocp-Apim-Subscription-Key": key})
+    with build_opener(RejectRedirects()).open(request, timeout=20) as response:
+        names = {voice["ShortName"] for voice in json.load(response)}
+    for voice in VOICES.values():
+        listed = "listed in regional catalog" if voice in names else "not listed in regional catalog"
+        print(f"{voice}: {listed}", flush=True)
 
 
 def main() -> None:
