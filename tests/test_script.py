@@ -9,6 +9,7 @@ from pipeline.cost_tracker import CostTracker
 from pipeline.files import read_yaml
 from pipeline.llm.schemas import (
     Criterion,
+    EditorialAccent,
     LanguageAudit,
     SceneReview,
     ScriptReview,
@@ -20,6 +21,7 @@ from pipeline.run_store import RunStore
 from pipeline.runner import CORE_STAGES, StageContext, execute
 from pipeline.script_writer import (
     SCRIPT_STAGES,
+    _check_script,
     _fixture,
     audit_stage,
     check_facts,
@@ -83,6 +85,21 @@ def test_rejects_cyrillic_uzbek():
             language="uz", hook_options=["Birinchi", "Ikkinchi", "Uchinchi"],
             scenes=[scene] * 4, cta="Amal", title="Sarlavha", description="Izoh", hashtags=[],
         )
+
+
+def test_document_graphic_requires_a_source_and_verbatim_evidence(tmp_path):
+    settings = load_settings(ROOT)
+    store = RunStore(tmp_path)
+    snapshot = store.create(Brief(task="Помощь бездомным животным", languages=["ru"]), settings, lang="ru")
+    run = store.directory(snapshot.run_id)
+    context = StageContext(snapshot, run, {"brief": {}}, CostTracker(run / "cost.json", {}, warn_prompt_tokens=90_000))
+    script = _fixture(context)
+    scene = script.versions[0].scenes[1]
+    scene.accent = EditorialAccent(kind="document", heading="Памятка", evidence="Сохраняйте дистанцию.")
+    assert "Сцена 2: нужна точная цитата из источника графики" in _check_script(context, script)
+    assert "Сцена 2: для выдержки нужна ссылка на документ" in _check_script(context, script)
+    context.results["brief"].update(source_text="Сохраняйте дистанцию.", source_url="https://gov.uz/ru")
+    assert not any("цитата" in issue or "выдержка" in issue for issue in _check_script(context, script))
 
 
 def test_high_scores_cannot_hide_a_mismatched_scene(tmp_path, monkeypatch):
