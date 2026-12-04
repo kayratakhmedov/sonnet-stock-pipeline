@@ -172,7 +172,8 @@ def narration(context: StageContext, directory: Path) -> dict:
             alignment = "estimated"
         results.append({"language": language, "provider": provider, "alignment": alignment,
                         "duration": seconds, "path": output.name,
-                        "scenes": scenes, "matched_word_fraction": round(matched, 3)})
+                        "scenes": scenes,
+                        "matched_word_fraction": round(matched, 3) if alignment != "estimated" else None})
         if index + 1 < len(script.versions):
             time.sleep(1)
     return {"voices": results}
