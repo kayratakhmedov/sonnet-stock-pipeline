@@ -79,14 +79,14 @@ def _contact_sheets(directory: Path, stem: str, samples: list[dict]) -> list[Pat
     paths = []
     for offset in range(0, len(samples), 4):
         group = samples[offset:offset + 4]
-        sheet = Image.new("RGB", (720, 656), "#172a43")
+        sheet = Image.new("RGB", (720, 1104), "#172a43")
         draw = ImageDraw.Draw(sheet)
         for index, sample in enumerate(group):
-            x, y = index % 2 * 360, index // 2 * 328
+            x, y = index % 2 * 360, index // 2 * 552
             with Image.open(sample["file"]) as source:
-                frame = ImageOps.contain(source.convert("RGB"), (350, 302))
-                sheet.paste(frame, (x + (360 - frame.width) // 2, y + (302 - frame.height) // 2))
-            draw.text((x + 14, y + 305), f"{sample['frame']} · {sample['label']}", fill="white")
+                frame = ImageOps.contain(source.convert("RGB"), (350, 522))
+                sheet.paste(frame, (x + (360 - frame.width) // 2, y + (522 - frame.height) // 2))
+            draw.text((x + 14, y + 525), f"{sample['frame']} · {sample['label']}", fill="white")
         output = directory / f"{stem}-review-{len(paths) + 1}.jpg"
         sheet.save(output, quality=90)
         paths.append(output)
@@ -146,7 +146,10 @@ def review_composition(context: StageContext, directory: Path) -> dict:
             entry["issues"] = composition_issues(review, entry["reviewed_frames"])
             if not entry["issues"]:
                 entry["status"] = "pass"
-    return {"renderer_digest": digest, "media_digest": _media_digest(directory / "media"), "versions": versions}
+    media_digest = _media_digest(directory / "media")
+    signature = json_digest([digest, media_digest, [entry["timeline_digest"] for entry in versions]])
+    return {"renderer_digest": digest, "media_digest": media_digest,
+            "input_digest": signature, "versions": versions}
 
 
 def require_composition_review(context: StageContext) -> None:
@@ -154,10 +157,18 @@ def require_composition_review(context: StageContext) -> None:
         return
     report = context.results["composition"]
     prepared = context.run_dir / "composition"
+    previous_render = context.run_dir / "render/result.json"
+    if (previous_render.is_file()
+            and read_json(previous_render).get("composition_digest") != report.get("input_digest")):
+        raise EditorialHold(
+            "composition", "Сохранённый монтаж собран из другой версии оформления.",
+            "Saqlangan montaj boshqa maket versiyasidan tayyorlangan.",
+        )
     expected = {(voice["language"], aspect) for voice in context.results["music"]["versions"]
                 for aspect in context.snapshot.settings.pipeline.output.get("formats", ["9x16"])}
     actual = {(entry["language"], entry["format"]) for entry in report["versions"]}
-    if (expected and actual == expected and len(report["versions"]) == len(expected)
+    if (report.get("input_digest") and expected and actual == expected
+            and len(report["versions"]) == len(expected)
             and report.get("renderer_digest") == _renderer_digest() and all(
         entry["status"] == "pass" and not entry["issues"] and entry.get("reviewed_frames")
         and not composition_issues(CompositionReview.model_validate(entry["review"]), entry["reviewed_frames"])

@@ -63,7 +63,8 @@ def prepare_timelines(context: StageContext, directory: Path) -> list[dict]:
 
 def render_all(context: StageContext, directory: Path) -> dict:
     prepared = context.run_dir / "composition"
-    entries = context.results["composition"]["versions"]
+    composition = context.results["composition"]
+    entries = composition["versions"]
     public = directory / "media"
     copy_render_assets(prepared, directory)
     for entry in entries:
@@ -76,7 +77,8 @@ def render_all(context: StageContext, directory: Path) -> dict:
 
     with ThreadPoolExecutor(max_workers=min(2, len(entries))) as pool:
         list(pool.map(render_entry, entries))
-    return {"versions": entries, "seconds": round(time.monotonic() - start, 2)}
+    return {"versions": entries, "seconds": round(time.monotonic() - start, 2),
+            "composition_digest": composition.get("input_digest")}
 
 
 def copy_render_assets(source: Path, destination: Path) -> None:

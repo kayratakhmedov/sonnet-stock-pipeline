@@ -79,6 +79,7 @@ def test_render_only_uses_the_reviewed_composition(tmp_path, outcome, defects):
         media.mkdir()
         (media / "clip.mp4").write_bytes(b"original video")
         return {"renderer_digest": _renderer_digest(), "media_digest": _media_digest(media),
+                "input_digest": "current preview",
                 "versions": [{"language": "ru", "format": "9x16", "timeline": timeline.name,
                               "timeline_digest": _file_digest(timeline), "reviewed_frames": [45],
                               "status": "pass", "issues": [], "review": {"frames": [{
@@ -89,7 +90,7 @@ def test_render_only_uses_the_reviewed_composition(tmp_path, outcome, defects):
 
     def encode(context, staging):
         started.append(True)
-        return {"versions": []}
+        return {"versions": [], "composition_digest": context.results["composition"]["input_digest"]}
 
     stages = (
         Stage("music", "Звук", "Ovoz", lambda *_: {"versions": [{"language": "ru"}]}),
@@ -103,6 +104,12 @@ def test_render_only_uses_the_reviewed_composition(tmp_path, outcome, defects):
     else:
         execute(store, snapshot, stages)
         assert started == [True]
+        assert "render" in execute(store, snapshot, stages).reused
+        cached_render = directory / "render/result.json"
+        write_json(cached_render, {"composition_digest": "prior preview"})
+        with pytest.raises(EditorialHold, match="другой версии"):
+            execute(store, snapshot, stages)
+        write_json(cached_render, {"composition_digest": "current preview"})
         (directory / "composition/media/clip.mp4").write_bytes(b"changed after approval")
         with pytest.raises(EditorialHold):
             execute(store, snapshot, stages)
