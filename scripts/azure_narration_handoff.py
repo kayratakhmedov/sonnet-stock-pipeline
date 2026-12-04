@@ -2,15 +2,39 @@
 
 import json
 import os
+import re
 import subprocess
 import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from pipeline.files import PipelineError
 from pipeline.tts import azure
 
 VOICES = {"ru": "ru-RU-DmitryNeural", "uz": "uz-UZ-SardorNeural"}
+
+
+class RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def check_azure_authorization() -> None:
+    key = os.environ.get("AZURE_SPEECH_KEY", "").strip()
+    region = os.environ.get("AZURE_SPEECH_REGION", "").strip().lower()
+    if not key or not re.fullmatch(r"[a-z][a-z0-9]+", region):
+        raise SystemExit("Azure Speech settings are missing or malformed.")
+    url = f"https://{region}.api.cognitive.microsoft.com/sts/v1.0/issueToken"
+    request = Request(url, data=b"", headers={"Ocp-Apim-Subscription-Key": key})
+    try:
+        with build_opener(RejectRedirects()).open(request, timeout=20) as response:
+            print(f"Microsoft Speech token endpoint returned HTTP {response.status}.")
+    except HTTPError as error:
+        raise SystemExit(f"Microsoft Speech token endpoint returned HTTP {error.code}.") from None
+    os.environ["AZURE_SPEECH_KEY"] = key
+    os.environ["AZURE_SPEECH_REGION"] = region
 
 
 def main() -> None:
@@ -22,6 +46,7 @@ def main() -> None:
         ) for lines in scenes.values()
     ):
         raise SystemExit("Invalid narration request")
+    check_azure_authorization()
     with TemporaryDirectory() as scratch:
         directory = Path(scratch)
         certificate = directory / "recipient.pem"
