@@ -52,8 +52,12 @@
     <a href="?section=create" data-section="create"><svg class="ico"><use href="#video"/></svg><span id="nav-create"></span></a>
     <a href="?section=materials" data-section="materials"><svg class="ico"><use href="#folder-open"/></svg><span id="nav-materials"></span></a>
   </div></nav>
-  <main class="wrap main" id="create-view">
-    <div class="subhead"><h1 data-i="create_title"></h1><p data-i="create_desc"></p></div>
+  <main class="wrap main" id="create-view" tabindex="-1">
+    <div class="subhead"><h1 id="create-title" data-i="create_title"></h1><p data-i="create_desc"></p></div>
+    <aside id="review-notice" class="notice" hidden>
+      <p data-i="review_notice"></p>
+      <a href="gallery.html" data-i="review_gallery"></a>
+    </aside>
     <form id="create" class="panel">
       <label for="agency" class="agency-label"><span data-i="agency"></span> <span class="muted">(<span data-i="optional"></span>)</span></label>
       <div class="agency-picker"><input id="agency" type="search" role="combobox" autocomplete="off" aria-autocomplete="list" aria-controls="agency-options" aria-expanded="false" data-ph="agency_pick">
@@ -82,7 +86,7 @@
       </div>
     </form>
   </main>
-  <main class="wrap main" id="materials-view" hidden>
+  <main class="wrap main" id="materials-view" tabindex="-1" hidden>
     <div class="subhead"><h1 id="materials-title"></h1><p data-i="materials_desc"></p></div>
     <div class="field-icon search"><svg class="ico"><use href="#search-icon"/></svg><input id="materials-search" type="search" data-label="search" data-ph="search"></div>
     <div class="materials">
@@ -90,8 +94,8 @@
       <p class="empty" id="materials-empty" hidden></p>
     </div>
   </main>
-  <main class="wrap main" id="run-view" hidden>
-    <a href="?section=materials" class="back" data-section="materials"><svg class="ico"><use href="#back"/></svg><span id="back-materials"></span></a>
+  <main class="wrap main" id="run-view" tabindex="-1" hidden>
+    <a href="?section=materials" class="back" data-section="materials"><svg class="ico"><use href="#back"/></svg><span data-i="back_materials"></span></a>
     <div class="subhead"><h1 id="run-title"></h1><p id="run-status" role="status"></p></div>
     <div id="run-body"></div>
   </main>

@@ -101,7 +101,13 @@
     "not_approved": "Faqat tekşiruvdan ötgan joriy versiya tasdiqlanadi.",
     "needs_script": "Davom etişdan oldin ssenariyni körib çiqing.",
     "needs_visual": "Kadrlar yoki dizaynni körib çiqiş kerak.",
-    "connecting": "Yuklanmoqda…"
+    "connecting": "Yuklanmoqda…",
+    "back_materials": "Materiallarga qaytiş",
+    "review_notice": "Sinov rejimi. Qoralama şu qurilmada saqlanadi. Materiallarda tayyor sinov videolari bor.",
+    "review_gallery": "Skrinşotlar va hisobot",
+    "save_local_draft": "Qoralamani saqlaş",
+    "local_draft_saved": "Qoralama şu qurilmada saqlandi.",
+    "review_create_title": "Videorolik uçun topşiriq"
   },
   "ru": {
     "signin": "Вход в систему",
@@ -205,7 +211,13 @@
     "not_approved": "Одобрить можно только текущую версию, прошедшую проверку.",
     "needs_script": "Проверьте сценарий перед продолжением.",
     "needs_visual": "Раскадровка или оформление требуют проверки.",
-    "connecting": "Загрузка…"
+    "connecting": "Загрузка…",
+    "back_materials": "Назад к материалам",
+    "review_notice": "Режим просмотра. Брифы сохраняются на этом устройстве. В материалах доступны готовые тестовые ролики.",
+    "review_gallery": "Скриншоты и отчёт",
+    "save_local_draft": "Сохранить черновик",
+    "local_draft_saved": "Черновик сохранён на этом устройстве.",
+    "review_create_title": "Бриф на видеоролик"
   },
   "en": {
     "signin": "Sign in",
@@ -309,6 +321,12 @@
     "not_approved": "Only the current version that passed review can be approved.",
     "needs_script": "Review the script before continuing.",
     "needs_visual": "The storyboard or layout needs review.",
-    "connecting": "Loading…"
+    "connecting": "Loading…",
+    "back_materials": "Back to materials",
+    "review_notice": "Review mode. Briefs are saved on this device. Sample videos are available in Materials.",
+    "review_gallery": "Screenshots and report",
+    "save_local_draft": "Save draft",
+    "local_draft_saved": "Draft saved on this device.",
+    "review_create_title": "Video brief"
   }
 }

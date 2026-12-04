@@ -3,12 +3,21 @@
 const $ = id => document.getElementById(id);
 const apiRoot = new URL('mg/', document.baseURI);
 const initial = new URLSearchParams(location.search);
-let locale = initial.get('lang') || localStorage.getItem('mediagrid_locale') || 'uz';
+const reviewMode = document.documentElement.dataset.mode === 'review';
+let locale = initial.get('lang') || languagePreference() || document.documentElement.lang;
 let config = null, selectedAgency = null, lookupGeneration = 0, materialGeneration = 0;
 let renderedKey = '', polling = false, current = null;
 let timer, searchTimer, agencyTimer;
 let submitting = false;
+let materialsScroll = 0, materialToFocus = null;
 const csrfHeaders = {'Content-Type':'application/json'};
+
+function languagePreference(value) {
+  try {
+    if(value) localStorage.setItem('mediagrid_locale',value);
+    return localStorage.getItem('mediagrid_locale');
+  } catch { return null; }
+}
 
 function node(tag, className, ...children) {
   const result = document.createElement(tag);
@@ -35,6 +44,7 @@ function pathFor(run,version) {
 }
 
 async function request(path, options) {
+  if(reviewMode) return window.mediaGridReview.request(path,options);
   const response=await fetch(new URL(path,apiRoot),{cache:'no-store',...options});
   if(!response.ok){
     const data=await response.json().catch(()=>({}));
@@ -66,7 +76,10 @@ function localize() {
   $('nav-create').textContent=config.navigation.create[locale];
   $('nav-materials').textContent=config.navigation.materials[locale];
   $('materials-title').textContent=config.navigation.materials[locale];
-  $('back-materials').textContent=config.navigation.materials[locale];
+  if(reviewMode){
+    $('create-title').textContent=t('review_create_title');
+    $('create').querySelector('button[type=submit] span').textContent=t('save_local_draft');
+  }
   if(selectedAgency) $('agency').value=selectedAgency.names?.[locale] || selectedAgency.name;
 }
 
@@ -79,20 +92,32 @@ function loginScreen() {
 function openSurface() {
   $('login-view').hidden=true; $('boot').hidden=true; $('application').hidden=false;
   $('mock-wrap').hidden=!config.mock;
+  $('review-notice').hidden=!reviewMode;
+  if(reviewMode){
+    $('signout').closest('.profile').hidden=true;
+    $('manual').closest('label').hidden=true;
+  }
   renderLocation();
 }
 
-function navigate(url, replace=false) {
-  if(replace) history.replaceState(null,'',url);
-  else history.pushState(null,'',url);
-  renderLocation();
+function navigate(url, {replace=false, fromMaterials=false}={}) {
+  if(String(url)===location.href) return;
+  if(replace) history.replaceState(history.state,'',url);
+  else history.pushState({fromMaterials},'',url);
+  renderLocation(true);
 }
 
-function renderLocation() {
+function returnToMaterials() {
+  if(current && history.state?.fromMaterials) history.back();
+  else navigate(pathFor(null),{replace:!!current});
+}
+
+function renderLocation(focus=false) {
   if($('application').hidden) return;
   const params=new URLSearchParams(location.search);
   const id=params.get('run');
   const section=id || params.get('section')==='materials'?'materials':'create';
+  const restoreList=!!current && section==='materials' && !id;
   current=id ? {id,version:params.get('version')} : null;
   renderedKey=''; clearTimeout(timer);
   $('create-view').hidden=section!=='create';
@@ -102,8 +127,12 @@ function renderLocation() {
     if(a.dataset.section===section) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   }
+  if(focus && !restoreList){
+    $(id?'run-view':section+'-view').focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
   if(id) { $('run-body').replaceChildren(); $('run-title').textContent=''; $('run-status').textContent=t('connecting'); loadRun(); }
-  else if(section==='materials') loadMaterials();
+  else if(section==='materials') loadMaterials(restoreList);
 }
 
 async function loadAgencies(){
@@ -140,7 +169,7 @@ function dateLabel(date) {
     {year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Tashkent'}).format(new Date(date));
 }
 
-async function loadMaterials(){
+async function loadMaterials(restoreList=false){
   const q=$('materials-search').value, generation=++materialGeneration;
   try {
     const rows=await request('materials?q='+encodeURIComponent(q));
@@ -148,12 +177,17 @@ async function loadMaterials(){
     const body=$('material-rows'); body.replaceChildren();
     for(const item of rows) {
       const status=node('span','status status-'+item.status,t(item.status));
-      const title=node('a','',icon('video'),item.title); title.href=pathFor(item.id);
+      const title=node('a','',icon('video'),item.title); title.href=pathFor(item.id); title.dataset.materialId=item.id;
       const action=node('a','',icon('chevron')); action.href=title.href; action.setAttribute('aria-label',t('open'));
       body.append(node('tr','',node('td','',title),node('td','',dateLabel(item.date)),
         node('td','',status),node('td','',action)));
     }
     const empty=$('materials-empty'); empty.hidden=!!rows.length; empty.textContent=t(q?'no_matches':'empty');
+    if(restoreList && !$('materials-view').hidden){
+      const row=[...body.querySelectorAll('[data-material-id]')].find(link=>link.dataset.materialId===materialToFocus);
+      (row||$('materials-view')).focus({preventScroll:true});
+      window.scrollTo(0,materialsScroll);
+    }
   } catch(error){
     const empty=$('materials-empty'); empty.hidden=false; empty.textContent=t(error.message);
   }
@@ -171,11 +205,12 @@ async function modify(data, button) {
   try {
     const result=await request('materials/'+encodeURIComponent(target.id)+'/actions',{
       method:'POST',headers:csrfHeaders,body:JSON.stringify(data)});
-    if(!current||current.id!==target.id) return;
+    if(current!==target) return;
     if(result.id!==target.id) return navigate(pathFor(result.id));
     renderedKey=''; await loadRun();
     return result;
   } catch(error) {
+    if(current!==target) return;
     let alert=$('run-error');
     if(!alert){alert=node('p','error');alert.id='run-error';alert.setAttribute('role','alert');$('run-body').prepend(alert);}
     alert.textContent=config.locales[locale][error.message]||t('action_failed');
@@ -253,7 +288,7 @@ function runResult(data) {
     const versions=node('select',''); versions.setAttribute('aria-label',t('version'));
     for(const item of data.versions){const option=node('option','',String(item));option.value=item;versions.append(option);}
     versions.value=data.version;
-    versions.onchange=()=>navigate(pathFor(data.id,versions.value));
+    versions.onchange=()=>navigate(pathFor(data.id,versions.value),{replace:true});
     container.append(node('label','version-picker',t('version'),versions));
   }
   const result=node('div','result-grid');
@@ -265,7 +300,7 @@ function runResult(data) {
     panel.append(video);
     const files=node('details','downloads',node('summary','',t('files')));
     for(const [name,path] of Object.entries(item.files)){
-      const link=node('a','',name);link.href=fileLink(path)+'?download=true';files.append(link);
+      const link=node('a','',name);link.href=fileLink(path)+'?download=true';link.download=name;files.append(link);
     }
     panel.append(files);
     panel.append(node('details','tech',node('summary','',t('evidence')),
@@ -298,14 +333,24 @@ function runResult(data) {
   },'download-icon'));
   else actions.append(actionButton(data.state.status==='draft'?'download_draft':'download','primary',
     ()=>downloadFirst(data),'download-icon'));
-  container.append(actions,revisions);
+  container.append(actions);
+  if(!reviewMode) container.append(revisions);
   return container;
+}
+
+function localDraft(brief){
+  const panel=node('div','white-panel',node('p','notice',t('local_draft_saved')));
+  if(brief.facts) panel.append(node('h2','',t('facts')),node('p','brief-text',brief.facts));
+  if(brief.source_url) panel.append(node('h2','',t('source_url')),node('p','brief-text',brief.source_url));
+  panel.append(node('h2','',t('languages')),node('p','',brief.languages.map(lang=>t(lang)).join(', ')));
+  return panel;
 }
 
 function downloadFirst(data) {
   const path=data.artifacts[0]?.files['video.mp4'];
   if(!path) return;
   const link=node('a','');link.href=fileLink(path)+'?download=true';
+  link.download='video.mp4';
   document.body.append(link);link.click();link.remove();
 }
 
@@ -320,27 +365,30 @@ async function loadRun(){
     if(renderedKey!==key){
       $('run-title').textContent=data.artifacts.find(item=>item.language===locale)?.title || data.title;
       $('run-status').textContent=t(data.state.status)+' · '+dateLabel(data.date);
-      $('run-body').replaceChildren(data.artifacts.length?runResult(data):runProgress(data)); renderedKey=key;
+      const view=data.local_brief?localDraft(data.local_brief):data.artifacts.length?runResult(data):runProgress(data);
+      $('run-body').replaceChildren(view); renderedKey=key;
     }
     if(['running','queued'].includes(data.state.status))timer=setTimeout(loadRun,1300);
   }catch(error){
+    if(current!==target) return;
     $('run-body').replaceChildren(node('p','error',config.locales[locale][error.message]||t('action_failed')));
   }finally{polling=false;}
 }
 
 $('signin').addEventListener('submit',async event=>{
   event.preventDefault();
-  if(event.submitter.disabled)return;
-  event.submitter.disabled=true;
+  const button=$('signin').querySelector('button[type=submit]');
+  if(button.disabled)return;
+  button.disabled=true;
   $('login-error').hidden=true;
   try {
     const response=await fetch(new URL('login',document.baseURI),{
       method:'POST',body:new FormData(event.currentTarget)});
     if(!response.ok)throw new Error(response.status===429?'login_limited':'login_invalid');
     $('password').value=''; $('password').type='password';
-    config=await request('bootstrap'); navigate(new URL(document.baseURI),true); openSurface();
+    config=await request('bootstrap'); localize(); openSurface();
   }catch(error){$('password').value='';showError('login-error',error.message);}
-  finally{event.submitter.disabled=false;}
+  finally{button.disabled=false;}
 });
 $('toggle-password').addEventListener('click',()=>{
   const input=$('password');input.type=input.type==='password'?'text':'password';
@@ -357,19 +405,29 @@ $('agency').addEventListener('keydown',event=>{
 document.addEventListener('click',event=>{
   if(!event.target.closest('.agency-picker'))closeAgencies();
   const language=event.target.closest('[data-locale]');
-  if(language){locale=language.dataset.locale;localStorage.setItem('mediagrid_locale',locale);localize();}
+  if(language){locale=language.dataset.locale;languagePreference(locale);localize();}
   const link=event.target.closest('a');
-  if(link?.dataset.section || link?.closest('#material-rows')){
-    event.preventDefault();navigate(link.href);
+  if(!link || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+  const row=link.closest('#material-rows tr');
+  if(row){
+    event.preventDefault();
+    materialsScroll=window.scrollY;
+    materialToFocus=row.querySelector('[data-material-id]').dataset.materialId;
+    navigate(link.href,{fromMaterials:true});
+  }else if(link.dataset.section){
+    event.preventDefault();
+    if(link.dataset.section==='materials' && current) returnToMaterials();
+    else navigate(link.href);
   }
 });
-$('locale').addEventListener('change',()=>{locale=$('locale').value;localStorage.setItem('mediagrid_locale',locale);
+$('locale').addEventListener('change',()=>{locale=$('locale').value;languagePreference(locale);
   localize();if(current){renderedKey='';loadRun();}else if(!$('materials-view').hidden)loadMaterials();});
 $('materials-search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadMaterials,120);});
 $('create').addEventListener('submit',async event=>{
   event.preventDefault();
   if(submitting)return;
-  submitting=true;event.submitter.disabled=true;$('create-error').hidden=true;
+  const button=$('create').querySelector('button[type=submit]');
+  submitting=true;button.disabled=true;$('create-error').hidden=true;
   const languages=[...document.querySelectorAll('[name=language]:checked')].map(input=>input.value);
   try {
     if(!languages.length)throw new Error('invalid');
@@ -381,9 +439,10 @@ $('create').addEventListener('submit',async event=>{
     })});
     navigate(pathFor(data.id));
   }catch(error){showError('create-error',error.message);}
-  finally{submitting=false;event.submitter.disabled=false;}
+  finally{submitting=false;button.disabled=false;}
 });
-window.addEventListener('popstate',renderLocation);
+if('scrollRestoration' in history) history.scrollRestoration='manual';
+window.addEventListener('popstate',()=>renderLocation(true));
 (async()=>{
   try{
     config=await request('bootstrap');
