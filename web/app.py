@@ -32,7 +32,7 @@ TEXT = {
         "approve": "Одобрить", "revise": "Переделать сцену", "remake": "Переделать целиком",
         "scene": "Номер сцены", "edit_label": "Новый экранный текст, до пяти слов",
         "log": "Подробный журнал", "download": "Скачать файлы",
-        "publish": "Тексты для публикации", "open": "Открыть из истории",
+        "publish": "Тексты для публикации", "open": "Открыть из истории", "show": "Открыть",
         "assessment": "Оценки сценария и проверка фактов",
         "mock": "Демонстрация с тестовым сценарием",
     },
@@ -48,7 +48,7 @@ TEXT = {
         "approve": "Tasdiqlash", "revise": "Sahnani qayta ishlash", "remake": "Qayta yaratish",
         "scene": "Sahna raqami", "edit_label": "Yangi ekran matni, besh soʻzgacha",
         "log": "Batafsil jurnal", "download": "Fayllarni yuklab olish",
-        "publish": "Nashr matnlari", "open": "Tarixdan ochish",
+        "publish": "Nashr matnlari", "open": "Tarixdan ochish", "show": "Ochish",
         "assessment": "Ssenariy baholari va faktlar tekshiruvi",
         "mock": "Sinov ssenariysi bilan namoyish",
     },
@@ -202,6 +202,7 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
                         remake = gr.Button(labels["remake"])
             with gr.Tab(labels["history"], id="history") as history_tab:
                 history = gr.Dropdown(jobs.history(), label=labels["open"])
+                open_history = gr.Button(labels["show"])
                 history_list = gr.HTML()
         timer = gr.Timer(1.35)
 
@@ -225,7 +226,7 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
             return gr.update(choices=choices), rows
 
         def poll(run_id, language, version_seen):
-            history_update = _history()
+            history_update = (gr.skip(), gr.skip())
             if not run_id:
                 return (gr.skip(), gr.skip(), gr.skip(), gr.skip(), *[gr.skip()] * 11,
                         version_seen, *history_update)
@@ -264,7 +265,10 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
         )
         run.change(poll, [run, language, shown], outputs, queue=False)
         timer.tick(poll, [run, language, shown], outputs, queue=False)
-        history.input(lambda item: (item or "", ""), history, [run, shown], queue=False)
+        history_tab.select(_history, None, [history, history_list], queue=False)
+        open_history.click(lambda item: (item or "", ""), history, [run, shown], queue=False).then(
+            lambda: gr.Tabs(selected="production"), outputs=tabs, queue=False,
+        )
         render.click(_guard(jobs.render), run, run, api_name="render_run", queue=False)
         retry.click(_guard(jobs.retry), run, run, queue=False)
         check_script.click(lambda rid, rows, note: review_job(rid, rows, note, False),
@@ -288,7 +292,7 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
         }
         fields.pop("script")
         buttons = {"start": start, "render": render, "retry": retry, "check": check_script,
-                   "rewrite": rewrite, "approve": approve, "revise": revise, "remake": remake}
+                   "rewrite": rewrite, "approve": approve, "revise": revise, "remake": remake, "show": open_history}
 
         def localize(lang, voice, category, mode):
             words = TEXT[lang]
@@ -301,7 +305,9 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
                     gr.update(label=words["note"])]
 
         language.change(localize, [language, voice, category, mode],
-                        [heading, *fields.values(), *buttons.values(), edit_note], queue=False)
+                        [heading, *fields.values(), *buttons.values(), edit_note], queue=False).then(
+            poll, [run, language, shown], outputs, queue=False,
+        )
     return ui
 
 

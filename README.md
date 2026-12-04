@@ -31,7 +31,7 @@ pipeline telegram-sync
 
 Для Gradio заполните `WEB_USERNAME` и `WEB_PASSWORD`. Просмотр сценария, повторы, очередь и одобрение используют те же функции, что CLI. [Запуск и приватный Docker Space](web/README.md)
 
-В GitHub Actions workflow **Render short videos** принимает путь к YAML при ручном запуске и обрабатывает `briefs/queue/` по расписанию. Секреты добавляются через **Settings → Secrets and variables → Actions**. При использовании Telegram команда `telegram-sync` принимает решения и пояснения. Для доступа YouTube Data API может понадобиться проверка приложения Google. Публикация на тестовом этапе выключена.
+В GitHub Actions workflow **Render short videos** принимает путь к YAML при ручном запуске и ежедневно обрабатывает `briefs/queue/` в 08:23 по Ташкенту. Секреты добавляются через **Settings → Secrets and variables → Actions**. При использовании Telegram команда `telegram-sync` принимает решения и пояснения. Для доступа YouTube Data API может понадобиться проверка приложения Google. Публикация на тестовом этапе выключена.
 
 ## Источники, качество и лицензии
 

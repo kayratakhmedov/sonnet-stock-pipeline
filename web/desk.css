@@ -20,3 +20,14 @@ body { color:var(--ink); background:var(--paper); }
 @keyframes move { from{background-position:120%}to{background-position:-120%} }
 @media(prefers-reduced-motion:reduce){.segment i,.segment i::after{animation:none!important;transition:none!important}}
 @media(max-width:690px){.gradio-container{padding:12px!important}.desk-head{padding:22px}.strip{gap:4px}.segment:not(.current) span{display:none}.segment.current span{white-space:normal;min-width:120px;display:block}}
+html, body { width:100%; max-width:100%; overflow-x:clip; }
+.gradio-container { width:100% !important; min-width:0 !important; box-sizing:border-box; }
+.gradio-container .main { min-width:0; max-width:100%; }
+.gradio-container footer { display:none !important; }
+@media(max-width:690px){
+  .gradio-container .row, .gradio-container .column { max-width:100%; }
+  .gradio-container .block { min-width:0 !important; }
+  .gradio-container .tab-nav { overflow-x:auto; }
+  .strip { position:relative; padding-bottom:19px; }
+  .segment.current span { position:absolute; top:12px; left:0; right:0; min-width:0; }
+}
