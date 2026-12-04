@@ -1,0 +1,108 @@
+"""Schemas shared by the script writer, fact guard, and editorial reviews."""
+
+import re
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from ..brief_loader import Language
+
+Text = Annotated[str, Field(min_length=1)]
+Score = Annotated[int, Field(ge=1, le=10)]
+
+
+class Payload(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class Scene(Payload):
+    voiceover: Text
+    on_screen_text: Text
+    visual_intent: Text
+    mood: Text = "news"
+
+    @model_validator(mode="after")
+    def short_screen_text(self) -> Self:
+        if len(self.on_screen_text.split()) > 5:
+            raise ValueError("Экранный текст сцены ограничен пятью словами")
+        return self
+
+
+class Version(Payload):
+    language: Language
+    hook_options: list[Text] = Field(min_length=3, max_length=3)
+    scenes: list[Scene] = Field(min_length=4, max_length=16)
+    cta: Text
+    title: str = Field(min_length=1, max_length=70)
+    description: Text
+    hashtags: list[Text]
+
+    @model_validator(mode="after")
+    def short_hooks(self) -> Self:
+        if any(len(hook.split()) > 6 for hook in self.hook_options):
+            raise ValueError("Хук ограничен шестью словами")
+        if len({hook.casefold() for hook in self.hook_options}) != 3:
+            raise ValueError("Хуки должны различаться")
+        if self.language == "uz":
+            text = " ".join([*self.hook_options, self.title, self.cta, self.description, *[
+                f"{scene.voiceover} {scene.on_screen_text}" for scene in self.scenes
+            ]])
+            if re.search(r"[А-Яа-яЁёЎўҚқҒғҲҳ]", text):
+                raise ValueError("Узбекскую версию нужно писать латиницей")
+        return self
+
+
+class Script(Payload):
+    category: Literal["social", "policy"]
+    category_reason: Text
+    duration_sec: int = Field(ge=30, le=120)
+    duration_reason: Text
+    versions: list[Version] = Field(min_length=1, max_length=2)
+
+    @model_validator(mode="after")
+    def aligned_versions(self) -> Self:
+        if len({version.language for version in self.versions}) != len(self.versions):
+            raise ValueError("Повтор языковой версии")
+        if len({len(version.scenes) for version in self.versions}) != 1:
+            raise ValueError("Языковые версии должны иметь одинаковое число сцен")
+        return self
+
+
+class Claim(Payload):
+    language: Language
+    claim: Text
+    classification: Literal["supported", "general_knowledge", "unsupported"]
+    evidence: str = ""
+
+
+class FactReport(Payload):
+    claims: list[Claim]
+
+
+class Criterion(Payload):
+    criterion: Text
+    score: Score
+    reason: Text
+
+
+class LanguageAudit(Payload):
+    language: Language
+    selected_hook: int = Field(ge=0, le=2)
+    hook_reason: Text
+    scores: list[Criterion]
+    corrections: list[Text]
+
+
+class ScriptReview(Payload):
+    languages: list[LanguageAudit]
+
+
+class Revision(Payload):
+    scene: int = Field(ge=1)
+    issue: Text
+    action: Literal["replace_clip", "hook", "pace", "captions", "music"]
+
+
+class VisualReview(Payload):
+    scores: list[Criterion]
+    revisions: list[Revision]

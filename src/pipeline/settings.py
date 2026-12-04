@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
@@ -18,6 +18,7 @@ class StorageSettings(BaseModel):
 class LLMSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    provider: Literal["anthropic", "mock"] = "anthropic"
     models: dict[str, str]
     pricing: dict[str, ModelPricing]
     warn_prompt_tokens: int = Field(default=90_000, gt=0)

@@ -1,0 +1,29 @@
+duration: 32
+visuals:
+  - medium shot of a stray dog outdoors
+  - public park with shade and clean drinking water
+  - close up of water bowl outdoors
+  - calm volunteer approaching an animal shelter
+  - quiet sidewalk and person talking on a phone
+ru:
+  hooks: [Как помочь бездомному животному, Увидели бездомную собаку, Помощь начинается с простого]
+  description: Простые и безопасные способы помочь бездомным животным.
+  hashtags: ["#ЗаботаОЖивотных", "#БезопаснаяПомощь"]
+  cta: Узнайте, как помочь ближайшему приюту.
+  scenes:
+    - ["Увидели бездомное животное? Оцените ситуацию и постарайтесь ему помочь без спешки.", "Оцените ситуацию"]
+    - ["Держитесь на расстоянии. Особенно если животное напугано, прячется или защищает детёнышей.", "Сохраняйте дистанцию"]
+    - ["Если это безопасно, оставьте миску с чистой водой там, где она никому не помешает.", "Чистая вода"]
+    - ["Свяжитесь с местным приютом или волонтёрами. Опишите, где вы видели животное и в каком оно состоянии.", "Свяжитесь с волонтёрами"]
+    - ["Хотите помогать регулярно? Узнайте у ближайшего приюта, какая помощь ему сейчас нужна.", "Спросите у приюта"]
+uz:
+  hooks: [Qarovsiz hayvonga qanday yordam beramiz, Koʻchada itni koʻrdingizmi, Yordam oddiy qadamlardan boshlanadi]
+  description: Qarovsiz hayvonlarga yordam berishning oddiy va xavfsiz usullari.
+  hashtags: ["#HayvonlargaYordam", "#XavfsizYordam"]
+  cta: Yaqin boshpanadan qanday yordam kerakligini soʻrang.
+  scenes:
+    - ["Qarovsiz hayvonni koʻrdingizmi? Vaziyatni baholang va yordam berishga shoshilmasdan harakat qiling.", "Vaziyatni baholang"]
+    - ["Masofani saqlang. Ayniqsa hayvon qoʻrqqan, yashiringan yoki bolalarini himoya qilayotgan boʻlsa.", "Masofani saqlang"]
+    - ["Xavfsiz boʻlsa, hech kimga xalaqit bermaydigan joyga idishda toza suv qoʻying.", "Toza suv"]
+    - ["Mahalliy boshpana yoki koʻngillilar bilan bogʻlaning. Hayvonni qayerda va qanday holatda koʻrganingizni ayting.", "Koʻngillilarga murojaat qiling"]
+    - ["Muntazam yordam bermoqchimisiz? Yaqin boshpanadan hozir qanday yordam kerakligini soʻrang.", "Boshpanadan soʻrang"]

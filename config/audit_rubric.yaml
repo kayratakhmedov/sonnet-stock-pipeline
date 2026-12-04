@@ -1,0 +1,13 @@
+minimum_score: 7
+minimum_mean: 8
+max_rewrites: 2
+criteria: [hook, retention, value, clarity, tone, duration, language]
+anchors:
+  hook:
+    3: A generic topic heading with no viewer benefit.
+    6: A clear topic with a vague benefit or weak first line.
+    9: A specific, immediately understandable promise rooted in the brief.
+  retention:
+    3: Repeated scenes and no reason to keep watching.
+    6: A coherent order with one repetitive section and no mid-story prompt.
+    9: Each scene advances the answer and longer videos renew interest every 20 to 30 seconds.

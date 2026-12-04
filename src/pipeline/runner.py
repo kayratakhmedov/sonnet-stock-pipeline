@@ -112,7 +112,14 @@ def execute(
 
 
 def prepare_brief(context: StageContext, _directory: Path) -> StageResult:
-    return context.snapshot.brief.model_dump(mode="json")
+    from .source import read_article
+
+    brief = context.snapshot.brief
+    data = brief.model_dump(mode="json")
+    if brief.source_url:
+        source = read_article(str(brief.source_url))
+        data.update(source_url=source["url"], source_title=source["title"], source_text=source["text"])
+    return data
 
 
 CORE_STAGES = (Stage("brief", "Подготовка брифа", "Brifni tayyorlash", prepare_brief),)

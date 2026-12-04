@@ -9,6 +9,10 @@ description = "Cloud pipeline for bilingual public-service short videos"
 requires-python = ">=3.11"
 dependencies = [
   "edge-tts==7.4.2",
+  "anthropic>=0.80,<1",
+  "beautifulsoup4>=4.12,<5",
+  "readability-lxml>=0.8,<1",
+  "pillow>=11,<13",
   "httpx>=0.28,<1",
   "PyYAML>=6,<7",
   "pydantic>=2.11,<3",

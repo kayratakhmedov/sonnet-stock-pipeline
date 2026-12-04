@@ -1,0 +1,16 @@
+"""Stage plan shared by the CLI and the press desk."""
+
+from .files import PipelineError
+from .runner import CORE_STAGES, Stage
+from .script_writer import SCRIPT_STAGES
+
+STAGES = (*CORE_STAGES, *SCRIPT_STAGES)
+
+
+def pipeline_stages(through: str | None = None) -> tuple[Stage, ...]:
+    if through is None:
+        return STAGES
+    for index, stage in enumerate(STAGES):
+        if stage.name == through:
+            return STAGES[:index + 1]
+    raise PipelineError(f"Неизвестный этап: {through}")

@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from .brief_loader import Brief, load_brief
 from .files import PipelineError
 from .run_store import RunSnapshot, RunStore
-from .runner import CORE_STAGES, execute
+from .runner import execute
 from .settings import Settings, data_home, load_settings, project_root
 
 LOGGER = logging.getLogger(__name__)
@@ -35,6 +35,8 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--config", type=Path, help="Переопределения pipeline.yaml")
         command.add_argument("--style", type=Path, help="Переопределения style.yaml")
         command.add_argument("--home", type=Path, help="Каталог runs, cache и output")
+        command.add_argument("--mock", action="store_true", help="Явный режим демонстрации")
+        command.add_argument("--through", help="Последний этап запуска")
         command.add_argument("--lang", choices=("uz", "ru"), help="Выпустить один язык")
     return cli
 
@@ -81,6 +83,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         root = project_root()
         settings = load_settings(root, config=args.config, style=args.style)
+        if args.mock:
+            settings.pipeline.llm.provider = "mock"
         store = RunStore(data_home(root, settings, args.home))
         if args.command == "run" and args.resume:
             snapshot = resume_run(args, store, settings)
@@ -92,7 +96,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             snapshot = store.create(brief, settings, lang=args.lang)
 
         LOGGER.info("Запуск %s", snapshot.run_id)
-        result = execute(store, snapshot, CORE_STAGES)
+        from .production import pipeline_stages
+
+        if args.mock and snapshot.settings.pipeline.llm.provider != "mock":
+            raise PipelineError("Для режима демонстрации создайте новый запуск")
+        result = execute(store, snapshot, pipeline_stages(args.through))
         total = format(result.cost.total_usd, "f")
         LOGGER.info("Стоимость API $%s", total)
         print(json.dumps({

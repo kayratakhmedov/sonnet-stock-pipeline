@@ -20,7 +20,7 @@ MODEL = "claude-haiku-5-5"
 
 def cli(*args):
     return subprocess.run(
-        [sys.executable, "-m", "pipeline.cli", *map(str, args)],
+        [sys.executable, "-m", "pipeline.cli", *map(str, args), "--through", "brief"],
         cwd=ROOT, capture_output=True, text=True, check=False,
     )
 
@@ -54,14 +54,21 @@ def test_cli_run_and_resume_reuse_saved_brief(tmp_path):
     assert checkpoint.stat().st_mtime_ns == original_mtime
 
 
-def test_quick_uses_facts_and_validates_link_only_brief(tmp_path):
+def test_quick_source_fields(tmp_path, monkeypatch):
     facts = tmp_path / "facts.txt"
     facts.write_text("Условные данные для демо", encoding="utf-8")
-    response = cli("quick", "--url", "https://example.org/source", "--facts", facts, "--home", tmp_path)
-    assert response.returncode == 0, response.stderr
-    result = json.loads(response.stdout)
-    brief = read_json(Path(result["run_dir"]) / "brief/result.json")
-    assert result["languages"] == ["uz", "ru"]
+    from pipeline.cli import main
+
+    monkeypatch.setattr("pipeline.source.read_article", lambda url: {
+        "url": url, "title": "Тест", "text": "Проверяемый текст источника",
+    })
+    assert main([
+        "quick", "--url", "https://example.org/source", "--facts", str(facts),
+        "--home", str(tmp_path), "--through", "brief",
+    ]) == 0
+    directory = next((tmp_path / "runs").iterdir())
+    brief = read_json(directory / "brief/result.json")
+    assert brief["languages"] == ["uz", "ru"]
     assert brief["source_url"] == "https://example.org/source"
     assert brief["facts"] == "Условные данные для демо"
 
