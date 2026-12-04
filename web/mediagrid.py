@@ -308,6 +308,7 @@ def mount_surface(api, jobs: Jobs, root: Path, prefix: str, sessions: Sessions) 
                               "credits": metadata.get("credits", []),
                               "organization": metadata.get("organization"),
                               "coverage": metadata.get("qc", {}).get("media_coverage"),
+                              "media_hold": bool(metadata.get("qc", {}).get("media_issues")),
                               "publication": metadata["platforms"] if status["status"] in {"approved", "awaiting"} else {}})
         versions = sorted(int(path.parent.name[1:]) for path in
                           (jobs.store.home / "output" / run_id).glob("v*/manifest.json")

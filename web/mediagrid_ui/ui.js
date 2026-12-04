@@ -245,7 +245,10 @@ function fileLink(path) {
 
 function runResult(data) {
   const container=node('div','');
-  if(data.state.status==='draft') container.append(node('p','notice',t('draft_notice')));
+  if(data.state.status==='draft'){
+    const warning=data.artifacts.some(item=>item.media_hold)?' '+t('media_hold'):'';
+    container.append(node('p','notice',t('draft_notice')+warning));
+  }
   if(data.versions.length>1){
     const versions=node('select',''); versions.setAttribute('aria-label',t('version'));
     for(const item of data.versions){const option=node('option','',String(item));option.value=item;versions.append(option);}
