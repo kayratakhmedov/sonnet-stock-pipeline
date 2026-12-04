@@ -126,15 +126,24 @@ class Jobs:
                     else:
                         script, facts = write_checked(context, [note or "Усилить хук"], script)
                 else:
+                    changed_scenes = set()
                     for version in script.versions:
                         offset = 1 if version.language == "uz" else 3
                         if len(rows) != len(version.scenes):
                             raise PipelineError("Оставьте то же количество сцен")
-                        for scene, row in zip(version.scenes, rows, strict=True):
+                        for i, (scene, row) in enumerate(zip(version.scenes, rows, strict=True)):
                             if len(row) < offset + 2:
                                 raise PipelineError("Не заполнен текст сцены")
-                            scene.voiceover = str(row[offset] or "").strip()
-                            scene.on_screen_text = str(row[offset + 1] or "").strip()
+                            voiceover = str(row[offset] or "").strip()
+                            label = str(row[offset + 1] or "").strip()
+                            if (voiceover, label) != (scene.voiceover, scene.on_screen_text):
+                                changed_scenes.add(i)
+                                scene.voiceover = voiceover
+                                scene.on_screen_text = label
+                                scene.takeaway = label
+                    for version in script.versions:
+                        for i in changed_scenes:
+                            version.scenes[i].illustration = None
                     try:
                         script = Script.model_validate(script.model_dump())
                     except ValidationError as exc:
@@ -174,7 +183,9 @@ class Jobs:
 
     def remake(self, run_id: str) -> str:
         previous = self.store.load(run_id)
-        snapshot = self.store.create(previous.brief, previous.settings, lang=previous.language_override)
+        settings = self.settings.model_copy(deep=True)
+        settings.pipeline.llm.provider = previous.settings.pipeline.llm.provider
+        snapshot = self.store.create(previous.brief, settings, lang=previous.language_override)
         return self.render(snapshot.run_id)
 
     def history(self) -> list[tuple[str, str]]:

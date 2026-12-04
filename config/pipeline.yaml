@@ -34,6 +34,22 @@ llm:
     editor_review: claude-haiku-5-5
     qc: claude-haiku-5-5
     final_audit: claude-haiku-5-5
+  effort:
+    script_writer: high
+    fact_guard: high
+    script_audit: high
+    shot_planner: high
+    clip_ranker: high
+    editor_review: high
+    qc: high
+    final_audit: high
+  output_tokens:
+    script_writer: 24576
+    fact_guard: 24576
+    script_audit: 24576
+    clip_ranker: 16384
+    editor_review: 16384
+    final_audit: 16384
   warn_prompt_tokens: 90000
   use_batch_for_scheduled: true
   pricing:
@@ -58,6 +74,8 @@ llm:
 footage:
   providers: [pexels, pixabay, coverr]
   min_score: 6
+  minimum_media_fraction: 0.65
+  minimum_video_fraction: 0.20
 
 output:
   formats: [9x16]

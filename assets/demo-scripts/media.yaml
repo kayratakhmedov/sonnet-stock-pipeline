@@ -1,0 +1,94 @@
+# Reviewed real media for fixture briefs only. Credits follow the actual files.
+animals:
+  1:
+    id: Stray dog.jpg
+    author: Andrey from Russia
+    page: https://commons.wikimedia.org/wiki/File:Stray_dog.jpg
+    download: https://upload.wikimedia.org/wikipedia/commons/5/5b/Stray_dog.jpg
+    license_url: https://creativecommons.org/licenses/by/2.0/
+    kind: photo
+    width: 1024
+    height: 768
+    sha256: d2a8b37a2040eeac94ff944a969d9c4245cce39303c3da1d7202a39b52cf98f8
+  4:
+    id: Dog at shelter.jpg
+    author: Erick Pleitez
+    page: https://commons.wikimedia.org/wiki/File:Dog_at_shelter.jpg
+    download: https://upload.wikimedia.org/wikipedia/commons/2/29/Dog_at_shelter.jpg
+    license_url: https://creativecommons.org/licenses/by/2.0/
+    kind: photo
+    width: 1024
+    height: 683
+    sha256: 2d1ae6ef200ec093503a816be94ad3e98d90cdfa59d14bef997418dc0c64def7
+  5:
+    id: Dog in Yedikule Animal Shelter.jpg
+    author: Turkish delight2
+    page: https://commons.wikimedia.org/wiki/File:Dog_in_Yedikule_Animal_Shelter.jpg
+    download: https://upload.wikimedia.org/wikipedia/commons/a/a9/Dog_in_Yedikule_Animal_Shelter.jpg
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    kind: photo
+    width: 4032
+    height: 3024
+    sha256: d7a4a18fb76e98369d7b78b7e2fea678d03e807e609f06e0f183979e81c621b7
+scam:
+  1:
+    id: Hand-smartphone-technology-calling.jpg
+    author: Unknown author Unknown author
+    page: https://commons.wikimedia.org/wiki/File:Hand-smartphone-technology-calling.jpg
+    download: https://upload.wikimedia.org/wikipedia/commons/f/f7/Hand-smartphone-technology-calling.jpg
+    license_url: https://creativecommons.org/publicdomain/zero/1.0/
+    kind: photo
+    width: 3264
+    height: 4928
+    sha256: 30f7684e697b76fc4e9d9a54a679624a6dd37246f113a828ff2dfa7387190cf7
+  5:
+    id: Person looks down at phone (Unsplash).jpg
+    author: James Sutton jamessutton_photography
+    page: https://commons.wikimedia.org/wiki/File:Person_looks_down_at_phone_%28Unsplash%29.jpg
+    download: https://upload.wikimedia.org/wikipedia/commons/9/9e/Person_looks_down_at_phone_%28Unsplash%29.jpg
+    license_url: https://creativecommons.org/publicdomain/zero/1.0/
+    kind: photo
+    width: 3999
+    height: 2666
+    sha256: 0c901f2d618f05f4aca64057f27d5ed42cee6aaf14f48c7f648d482e51329d3a
+water:
+  1:
+    id: Tropfender Wasserhahn 20240827 C1004.webm
+    author: PantheraLeo1359531
+    page: https://commons.wikimedia.org/wiki/File:Tropfender_Wasserhahn_20240827_C1004.webm
+    download: https://upload.wikimedia.org/wikipedia/commons/e/e8/Tropfender_Wasserhahn_20240827_C1004.webm
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    kind: video
+    width: 3840
+    height: 2160
+    sha256: dedde3fc06311036da6d353e31baab928d99c2ed5138f5fed57f44cedb20edce
+  3:
+    id: A running tap of water.webm
+    author: Justeraren
+    page: https://commons.wikimedia.org/wiki/File:A_running_tap_of_water.webm
+    download: https://upload.wikimedia.org/wikipedia/commons/2/28/A_running_tap_of_water.webm
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    kind: video
+    width: 1920
+    height: 1080
+    sha256: 451808fa64564947cc3fc62dd91124c97f3818dce9ddfcd7957e7af5ec578653
+  4:
+    id: EsShowerOct12.jpg
+    author: Miguel Andrade
+    page: https://commons.wikimedia.org/wiki/File:EsShowerOct12.jpg
+    download: https://upload.wikimedia.org/wikipedia/commons/9/9f/EsShowerOct12.jpg
+    license_url: https://creativecommons.org/publicdomain/zero/1.0/
+    kind: photo
+    width: 1300
+    height: 1757
+    sha256: 3e036c0bf202dacd03cdfdeb971ba601779e0da385d9915643e9badde0cbdc57
+  5:
+    id: Woman pours water from a pitcher into a container in a kitchen setting.jpg
+    author: Shixart1985
+    page: https://commons.wikimedia.org/wiki/File:Woman_pours_water_from_a_pitcher_into_a_container_in_a_kitchen_setting.jpg
+    download: https://upload.wikimedia.org/wikipedia/commons/3/36/Woman_pours_water_from_a_pitcher_into_a_container_in_a_kitchen_setting.jpg
+    license_url: https://creativecommons.org/licenses/by/2.0/
+    kind: photo
+    width: 6048
+    height: 4032
+    sha256: 672fb7c19cc00250c3b2e46cace6f6fd8479ac8656193f0e0f35630be52b3be4

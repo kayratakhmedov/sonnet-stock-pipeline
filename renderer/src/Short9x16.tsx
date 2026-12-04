@@ -4,12 +4,12 @@ import {
   AbsoluteFill, Audio, Easing, Img, OffthreadVideo, Sequence, interpolate, staticFile,
   useCurrentFrame, useVideoConfig,
 } from 'remotion';
-import {SceneIllustration} from './SceneIllustration';
+import {SceneIllustration, type Illustration} from './SceneIllustration';
 
 type Word = {text: string; start: number; end: number};
 type Shot = {from: number; to: number; asset: string | null; kind: string; motion: number};
 type Scene = {from: number; to: number; label: string; shots: Shot[];
-  chapter?: number | null; intent?: string};
+  chapter?: number | null; illustration?: Illustration | null};
 export type Timeline = {
   width: number;
   height: number;
@@ -93,9 +93,14 @@ const KineticText = ({label, heading = false, accent, width}: {
   </div>;
 };
 
+const readableOverMedia = (scene: Scene) => scene.shots.some(shot => shot.asset)
+  ? {background: 'rgba(7,24,45,.88)', padding: '20px 26px', borderRadius: 12,
+    width: 'fit-content', maxWidth: '100%'}
+  : {};
+
 const HookTitle = ({video, scene}: {video: Timeline; scene: Scene}) =>
   <AbsoluteFill style={{justifyContent: 'center', padding: '0 11%', paddingTop: '7%'}}>
-    <div style={{maxWidth: '95%', position: 'relative'}}>
+    <div style={{maxWidth: '95%', position: 'relative', ...readableOverMedia(scene)}}>
       <div style={{width: 72, height: 5, background: video.colors.accent, marginBottom: 30}}/>
       <KineticText label={video.hook || scene.label} heading accent={video.colors.accent}
         width={video.width}/>
@@ -164,7 +169,7 @@ const EndCard = ({video}: {video: Timeline}) =>
 const FallbackIllustration = ({scene, accent}: {scene: Scene; accent: string}) => {
   const frame = useCurrentFrame() + scene.from;
   const active = scene.shots.find(shot => shot.from <= frame && frame < shot.to);
-  return active && !active.asset ? <SceneIllustration intent={scene.intent} accent={accent}/> : null;
+  return active && !active.asset ? <SceneIllustration illustration={scene.illustration} accent={accent}/> : null;
 };
 
 export const Short9x16 = (video: Timeline) =>
@@ -184,11 +189,13 @@ export const Short9x16 = (video: Timeline) =>
       </Sequence>}
       <Sequence from={index ? 0 : Math.min(60, scene.to - scene.from)} layout="none">
         <div style={{position: 'absolute', left: '11%', right: '14%', top: '46%'}}>
+          <div style={readableOverMedia(scene)}>
           {video.showSteps && (scene.chapter || video.chapterCount === undefined) && <div style={{fontSize: Math.min(29, video.width * .029),
             color: video.colors.accent, marginBottom: 18, fontWeight: 400}}>
             {scene.chapter ?? index + 1}/{video.chapterCount || video.scenes.length}
           </div>}
           <KineticText label={scene.label} accent={video.colors.accent} width={video.width}/>
+          </div>
         </div>
       </Sequence>
     </Sequence>)}

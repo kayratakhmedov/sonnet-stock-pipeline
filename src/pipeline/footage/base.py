@@ -86,7 +86,8 @@ def download(url: str, cache: Path, suffix: str, *, max_bytes: int = 100_000_000
         return stored
     validate_public_url(url)
     try:
-        with httpx.stream("GET", url, timeout=35, follow_redirects=False) as response:
+        with httpx.stream("GET", url, timeout=35, follow_redirects=False,
+                          headers={"User-Agent": "SonnetStockPipeline/1.0 (licensed media retrieval)"}) as response:
             response.raise_for_status()
             with NamedTemporaryFile(dir=cache, delete=False) as handle:
                 temporary = Path(handle.name)
@@ -103,6 +104,8 @@ def download(url: str, cache: Path, suffix: str, *, max_bytes: int = 100_000_000
                     temporary.replace(stored)
                 finally:
                     temporary.unlink(missing_ok=True)
+    except httpx.HTTPStatusError as exc:
+        raise PipelineError(f"Недоступен файл стока (HTTP {exc.response.status_code})") from exc
     except httpx.HTTPError as exc:
         raise PipelineError(f"Недоступен файл стока ({type(exc).__name__})") from exc
     return stored

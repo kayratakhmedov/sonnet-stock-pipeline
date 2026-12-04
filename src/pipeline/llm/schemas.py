@@ -9,6 +9,8 @@ from ..brief_loader import Language
 
 Text = Annotated[str, Field(min_length=1)]
 Score = Annotated[int, Field(ge=1, le=10)]
+Illustration = Literal["distance", "shelter", "dog", "card", "end_call", "phone",
+                       "laundry", "bowl", "fridge", "shower", "tap"]
 
 
 class Payload(BaseModel):
@@ -21,6 +23,10 @@ class Scene(Payload):
     visual_intent: Text
     mood: Text = "news"
     chapter: int | None = Field(default=None, ge=1, le=16)
+    takeaway: str = ""
+    role: Literal["opening", "point", "example", "recap", "closing"] = "point"
+    visual_mode: Literal["footage", "graphics"] = "footage"
+    illustration: Illustration | None = None
 
     @model_validator(mode="after")
     def short_screen_text(self) -> Self:
@@ -69,6 +75,9 @@ class Script(Payload):
         chapters = [[scene.chapter for scene in version.scenes] for version in self.versions]
         if any(chapter != chapters[0] for chapter in chapters):
             raise ValueError("Порядок разделов должен совпадать в языковых версиях")
+        plans = [[(s.role, s.visual_mode, s.illustration) for s in v.scenes] for v in self.versions]
+        if any(plan != plans[0] for plan in plans):
+            raise ValueError("План сцен и иллюстрации должны совпадать в языковых версиях")
         if any(chapters[0]):
             steps = [step for step in chapters[0] if step is not None]
             if len(steps) != len(chapters[0]) or sorted(steps) != steps or set(steps) != set(
@@ -96,12 +105,21 @@ class Criterion(Payload):
     reason: Text
 
 
+class SceneReview(Payload):
+    scene: int = Field(ge=1, le=16)
+    outcome: Literal["pass", "repetition", "visual_mismatch", "weak"]
+    evidence: Text
+    correction: str = ""
+    repeats_scene: int | None = Field(default=None, ge=1, le=16)
+
+
 class LanguageAudit(Payload):
     language: Language
     selected_hook: int = Field(ge=0, le=2)
     hook_reason: Text
     scores: list[Criterion]
     corrections: list[Text]
+    scenes: list[SceneReview] = Field(default_factory=list)
 
 
 class ScriptReview(Payload):
@@ -117,3 +135,4 @@ class Revision(Payload):
 class VisualReview(Payload):
     scores: list[Criterion]
     revisions: list[Revision]
+    scenes: list[SceneReview] = Field(default_factory=list)

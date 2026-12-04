@@ -1,5 +1,7 @@
 duration: 96
 chapters: [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+illustrations: [tap, tap, tap, shower, fridge, fridge, bowl, bowl, laundry, laundry, laundry, null]
+graphic_scenes: [12]
 visuals:
   - slow close up of a kitchen tap and water droplet
   - inspection of a home plumbing fitting below a sink
@@ -11,8 +13,8 @@ visuals:
   - close shot of a basin with a plate in a kitchen sink
   - full washing machine drum in laundry room
   - washing machine controls and load settings
-  - medium shot of someone checking plumbing in their home
-  - sunlight on drinking water in kitchen
+  - hand choosing a cold-water cycle on a washing machine control panel
+  - one actionable takeaway and the source address
 ru:
   hooks: ["Где утекает вода дома?", "Где дома расходуется лишняя вода", "Начните с крана"]
   cta: Попробуйте один совет сегодня.
@@ -29,7 +31,7 @@ ru:
     - ["Если моете вручную, можно поставить в раковину таз или закрыть слив пробкой. Тогда вода для мытья будет в ёмкости, и кран не придётся держать открытым всё время.", "Пользуйтесь ёмкостью"]
     - ["Что делать, если белья мало? Если стирка может подождать, соберите полную загрузку. Тогда стиральную машину не придётся запускать для каждой небольшой порции.", "Соберите полную загрузку"]
     - ["Бывает, что нужно постирать мало вещей. Если у вашей машины есть настройка уровня воды или размера загрузки, выберите вариант, подходящий для этой стирки.", "Настройте уровень воды"]
-    - ["Уже проверили кран? Осмотрите и другие места, где может протекать сантехника, и устраните найденные утечки.", "Утечки и привычки"]
+    - ["Если вещь можно стирать в холодной воде, выберите этот режим. Тогда машина потратит меньше энергии на нагрев.", "Выберите холодную стирку"]
     - ["Выберите одну привычку, которую легко попробовать сегодня. Полный список советов ищите по ссылке в описании ролика.", "Начните с привычки"]
 uz:
   hooks: ["Uyda suv qayerda isrof boʻladi?", "Joʻmrakdan boshlaymizmi?", "Ishni joʻmrakdan boshlang"]
@@ -47,5 +49,5 @@ uz:
     - ["Idishlarni qoʻlda yuvsangiz, rakovinaga togʻora qoʻying yoki suv chiqadigan teshikni berkiting. Shunda yuvish uchun suv idishda turadi va joʻmrak doim ochiq qolmaydi.", "Idishdan foydalaning"]
     - ["Kir oz boʻlsa, nima qilasiz? Shoshilinch boʻlmasa, toʻliq yuk uchun yetarli kir yigʻing. Shunda ozgina kiyim uchun mashinani qayta-qayta ishlatmaysiz.", "Toʻliq yuklama toʻplang"]
     - ["Baʼzan ozgina kiyim yuvish kerak boʻladi. Mashinada suv darajasi yoki yuklama hajmini tanlash sozlamasi boʻlsa, shu safargi yuvishga mos variantni belgilang.", "Suv darajasini belgilang"]
-    - ["Joʻmrakni tekshirdingizmi? Uyda suv sizishi mumkin boʻlgan boshqa joylarni ham koʻzdan kechiring va topilgan nosozliklarni tuzating.", "Sizish va odatlar"]
+    - ["Kiyimni sovuq suvda yuvish mumkin boʻlsa, shu rejimni tanlang. Shunda mashina suvni isitishga kamroq energiya sarflaydi.", "Sovuq suv rejimi"]
     - ["Bugun sinab koʻrish oson boʻlgan bitta odatni tanlang. Maslahatlarning toʻliq roʻyxati video tavsifidagi havolada.", "Bitta odatdan boshlang"]

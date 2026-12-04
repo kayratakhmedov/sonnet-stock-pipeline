@@ -4,10 +4,18 @@ import pytest
 from pydantic import ValidationError
 
 from pipeline.brief_loader import Brief
-from pipeline.llm.schemas import Version
+from pipeline.cost_tracker import CostTracker
+from pipeline.files import read_yaml
+from pipeline.llm.schemas import Criterion, LanguageAudit, SceneReview, ScriptReview, Version
 from pipeline.run_store import RunStore
 from pipeline.runner import CORE_STAGES, StageContext, execute
-from pipeline.script_writer import SCRIPT_STAGES, check_facts
+from pipeline.script_writer import (
+    SCRIPT_STAGES,
+    _fixture,
+    audit_stage,
+    check_facts,
+    repeated_points,
+)
 from pipeline.settings import load_settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,3 +73,55 @@ def test_rejects_cyrillic_uzbek():
             language="uz", hook_options=["Birinchi", "Ikkinchi", "Uchinchi"],
             scenes=[scene] * 4, cta="Amal", title="Sarlavha", description="Izoh", hashtags=[],
         )
+
+
+def test_high_scores_cannot_hide_a_mismatched_scene(tmp_path, monkeypatch):
+    from pipeline.llm.schemas import FactReport
+
+    settings = load_settings(ROOT)
+    store = RunStore(tmp_path)
+    snapshot = store.create(Brief(task="Помощь бездомным животным"), settings, lang="ru")
+    run = store.directory(snapshot.run_id)
+    context = StageContext(snapshot, run, {"brief": {}}, CostTracker(run / "cost.json", {}, warn_prompt_tokens=90_000))
+    script = _fixture(context)
+    wrong = script.model_copy(deep=True)
+    wrong.versions[0].scenes[1].illustration = "tap"
+    context.results["script"] = {"script": wrong.model_dump(), "facts": {"claims": []}}
+    criteria = read_yaml(ROOT / "config/audit_rubric.yaml")["criteria"]
+
+    class Auditor:
+        def ask(self, role, prompt, payload, schema):
+            submitted = payload["script"]["versions"][0]["scenes"]
+            decisions = [SceneReview(
+                scene=i, outcome="visual_mismatch" if i == 2 and entry["illustration"] == "tap" else "pass",
+                evidence=entry["voiceover"], correction="Замените кран на обозначение дистанции" if i == 2 else "",
+            ) for i, entry in enumerate(submitted, 1)]
+            return ScriptReview(languages=[LanguageAudit(
+                language="ru", selected_hook=0, hook_reason="Открытие",
+                scores=[Criterion(criterion=c, score=10, reason="Тест") for c in criteria],
+                scenes=decisions, corrections=[],
+            )])
+
+    def rewrite(context, corrections, previous):
+        assert any("Замените кран" in change for change in corrections)
+        return script, FactReport(claims=[])
+
+    monkeypatch.setattr("pipeline.script_writer._client", lambda _: Auditor())
+    monkeypatch.setattr("pipeline.script_writer.write_checked", rewrite)
+    review = audit_stage(context, run)["audit"]
+    assert review["status"] == "pass"
+    assert len(review["history"]) == 2
+    assert review["history"][0]["languages"][0]["scenes"][1]["outcome"] == "visual_mismatch"
+
+
+def test_editorial_takeaway_detects_repeated_advice_even_with_different_screen_text(tmp_path):
+    settings = load_settings(ROOT)
+    store = RunStore(tmp_path)
+    snapshot = store.create(Brief(task="Помощь бездомным животным"), settings, lang="ru")
+    run = store.directory(snapshot.run_id)
+    context = StageContext(snapshot, run, {"brief": {}}, CostTracker(run / "cost.json", {}, warn_prompt_tokens=90_000))
+    script = _fixture(context)
+    earlier, later = script.versions[0].scenes[1:3]
+    later.voiceover = "Не подходите вплотную к напуганному животному."
+    later.takeaway = earlier.takeaway
+    assert repeated_points(script) == ["RU сцена 3 повторяет сцену 2"]

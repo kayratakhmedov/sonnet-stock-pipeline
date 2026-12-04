@@ -8,7 +8,7 @@ from .audio_stage import BED_GAIN, render_mix
 from .files import PipelineError, write_json
 from .media import ffmpeg
 from .render import render_video
-from .timeline_builder import FPS, _prepare_asset, cuts_between
+from .timeline_builder import FPS, _scene_shots, cuts_between
 
 
 def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label: str = "") -> tuple[int, int]:
@@ -30,6 +30,7 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
     if new_label:
         scene["label"] = new_label
     if action == "replace_clip":
+        scene["illustration"] = None
         for shot in scene["shots"]:
             shot.update(asset=None, kind="kinetic", motion=-.7, credit=None)
     elif action == "pace":
@@ -50,15 +51,15 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
 
 
 def install_replacement(timeline: dict, number: int, items: list[dict], public: Path, name: str) -> None:
-    shots = timeline["scenes"][number - 1]["shots"]
-    for index, (shot, item) in enumerate(zip(shots, items, strict=False)):
-        kind = item.get("kind", "video")
-        try:
-            filename = _prepare_asset(item, public, f"{name}-{index}", kind, (shot["to"] - shot["from"]) / FPS,
-                                      timeline["width"], timeline["height"])
-        except PipelineError:
-            continue
-        shot.update(kind=kind, asset=filename, credit=item["credit"])
+    scene = timeline["scenes"][number - 1]
+    if not items:
+        scene["mediaReason"] = "no_replacement"
+        return
+    points = [scene["from"], *(shot["to"] for shot in scene["shots"])]
+    scene["shots"], scene["mediaReason"] = _scene_shots(
+        {"items": items, "kind": items[0]["kind"], "reason": "review_replacement"}, points,
+        public, name, timeline["width"], timeline["height"],
+    )
 
 
 def splice(

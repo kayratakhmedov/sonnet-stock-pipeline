@@ -54,6 +54,7 @@ def media_credits(timeline: dict, music: dict) -> list[dict]:
 def description_with_credits(body: str, badge: str, credits: list[dict]) -> str:
     reference = "\n".join(
         f"{credit.get('author') or credit.get('provider')}: {credit.get('page') or credit.get('license_url')}"
+        + (f" · {credit['license_url']} · {credit['changes']}" if credit.get("changes") else "")
         for credit in credits
     )
     return f"{body}\n\n{badge}\n{reference}"
@@ -98,7 +99,9 @@ def package(context: StageContext, _directory: Path) -> dict:
                 "credits": credits, "voice": voices[lang]["provider"],
                 "alignment": voices[lang]["alignment"], "api_cost": media_cost,
                 "cost_scope": "whole_run", "qc": entry["metrics"],
-                "final_audit": {key: entry[key] for key in ("mode", "verdict", "history", "changes")},
+                "final_audit": {key: entry[key] for key in (
+                    "mode", "verdict", "history", "changes", "issues", "media_coverage", "media_source", "model",
+                ) if key in entry},
                 "created_at": datetime.now(UTC).isoformat(),
                 "time": {"render_seconds_all_versions": context.results["render"]["seconds"]},
             }

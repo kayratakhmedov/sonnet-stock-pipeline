@@ -9,11 +9,10 @@ from PIL import Image
 
 from .files import read_json, write_json
 from .footage_stage import audited_script
-from .llm.client import Claude
-from .llm.schemas import VisualReview
 from .media import ffmpeg, probe
 from .revisions import apply_revision, render_revision
 from .runner import Stage, StageContext
+from .visual_review import coverage_issues, media_coverage
 
 LOUDNESS = re.compile(r"\bI:\s*(-?\d+(?:\.\d+)?)\s+LUFS")
 TRUE_PEAK = re.compile(r"\bPeak:\s*(-?\d+(?:\.\d+)?)\s+dBFS")
@@ -22,25 +21,38 @@ BLACK = re.compile(r"black_start:([\d.]+)\s+black_end:([\d.]+)\s+black_duration:
 
 def evidence(file: Path, timeline: dict, directory: Path, tag: str) -> list[Path]:
     total = timeline["frames"] / 30
-    mids = [(scene["from"] + scene["to"]) / 60 for scene in timeline["scenes"]]
-    points = sorted({.40, 1.25, *mids, total - 1.2})
-    cell_width, cell_height = 204, 300
+    points = []
+    for number, scene in enumerate(timeline["scenes"], 1):
+        used = set()
+        for shot in scene["shots"]:
+            key = shot.get("asset") or "graphics"
+            if key not in used:
+                used.add(key)
+                points.append(((shot["from"] + shot["to"]) / 60, f"{number} · {shot['kind']}"))
+    points.append((total - 1.2, "CTA"))
+    cell_width, cell_height = 226, 318
     panel = Image.new("RGB", (5 * cell_width, ((len(points) + 4) // 5) * cell_height), "#0b203a")
     from PIL import ImageDraw
     draw = ImageDraw.Draw(panel)
-    for index, seconds in enumerate(points):
+    for index, (seconds, label) in enumerate(points):
         frame = directory / f"{tag}-{index}.jpg"
         ffmpeg("-loglevel", "error", "-ss", f"{seconds:.3f}", "-i", str(file),
-               "-frames:v", "1", "-vf", "scale=196:280:force_original_aspect_ratio=decrease",
+               "-frames:v", "1", "-vf", "scale=218:290:force_original_aspect_ratio=decrease",
                str(frame))
         with Image.open(frame) as image:
             x = index % 5 * cell_width
             y = index // 5 * cell_height
             panel.paste(image.convert("RGB"), (x + (cell_width - image.width) // 2, y))
-            draw.text((x + 69, y + 281), f"{seconds:.2f} s", fill="white")
+            draw.text((x + 36, y + 295), f"{label} / {seconds:.2f}s", fill="white")
     result = directory / f"{tag}-contact.jpg"
     panel.save(result, quality=87)
-    return [result]
+    hooks = []
+    for index, seconds in enumerate((.4, 1.25, 2.65)):
+        path = directory / f"{tag}-opening-{index}.jpg"
+        ffmpeg("-loglevel", "error", "-ss", str(seconds), "-i", str(file), "-frames:v", "1",
+               "-vf", "scale=540:960:force_original_aspect_ratio=decrease", str(path))
+        hooks.append(path)
+    return [result, *hooks]
 
 
 def check(file: Path, timeline: dict, target: int, alignment: str) -> dict:
@@ -97,6 +109,7 @@ def check(file: Path, timeline: dict, target: int, alignment: str) -> dict:
         "lufs": loudness, "true_peak_dbtp": peak, "pause_before_end_card_sec": pause,
         "black_segments": black, "ai_badge": bool(timeline.get("badge")),
         "alignment": alignment,
+        "media_coverage": media_coverage(timeline),
         "shot_lengths": [round((s["to"] - s["from"]) / 30, 2)
                          for scene in timeline["scenes"] for s in scene["shots"]],
         "fallback_scenes": sum(all(s["kind"] == "kinetic" for s in scene["shots"])
@@ -107,7 +120,7 @@ def check(file: Path, timeline: dict, target: int, alignment: str) -> dict:
 def qc_stage(context: StageContext, directory: Path) -> dict:
     render = context.run_dir / "render"
     target = audited_script(context).duration_sec
-    settings = context.snapshot.settings.pipeline.llm
+    settings = context.snapshot.settings.pipeline
     voices = {voice["language"]: voice for voice in context.results["music"]["versions"]}
     entries = []
     for entry in context.results["render"]["versions"]:
@@ -128,22 +141,16 @@ def qc_stage(context: StageContext, directory: Path) -> dict:
                 checks.append(check(file, timeline, target, alignment))
                 patches.append({"scene": scene, "action": "replace_clip"})
         samples = evidence(file, timeline, directory, stem)
-        visual = None
-        if settings.provider != "mock":
-            visual = Claude(settings, context.cost).ask(
-                "qc", "Check readability, cropping, context and presence of AI marking in the frames. "
-                "Flag affected scenes with concrete fixes.", {"metrics": checks[-1]}, VisualReview,
-                images=samples,
-            ).model_dump(mode="json")
-            if any(score["score"] < 7 for score in visual["scores"]) and checks[-1]["status"] == "pass":
-                checks[-1]["warnings"].append("visual_review")
-                checks[-1]["status"] = "warn"
+        checks[-1]["media_issues"] = coverage_issues(checks[-1]["media_coverage"], settings.footage)
+        if checks[-1]["media_issues"] and checks[-1]["status"] == "pass":
+            checks[-1]["status"] = "warn"
         timeline_file = directory / f"{stem}-qc.json"
         write_json(timeline_file, timeline)
         entries.append({**entry, "path": ("qc/" if file.parent == directory else "render/") + file.name,
                         "timeline": timeline_file.name, "sheet": samples[0].name,
-                        "checks": checks, "visual": visual, "patches": patches})
-    data = {"versions": entries, "mode": "technical" if settings.provider == "mock" else "claude"}
+                        "evidence": [sample.name for sample in samples],
+                        "checks": checks, "patches": patches})
+    data = {"versions": entries, "mode": "technical"}
     write_json(directory / "qc_report.json", data)
     return data
 

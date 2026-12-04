@@ -21,6 +21,8 @@ class LLMSettings(BaseModel):
     provider: Literal["anthropic", "mock"] = "anthropic"
     models: dict[str, str]
     pricing: dict[str, ModelPricing]
+    effort: dict[str, Literal["low", "medium", "high", "xhigh", "max"] | None] = Field(default_factory=dict)
+    output_tokens: dict[str, int] = Field(default_factory=dict)
     warn_prompt_tokens: int = Field(default=90_000, gt=0)
     use_batch_for_scheduled: bool = True
 

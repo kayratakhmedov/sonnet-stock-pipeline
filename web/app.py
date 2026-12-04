@@ -35,7 +35,7 @@ TEXT = {
         "log": "Подробный журнал", "download": "Скачать файлы",
         "publish": "Тексты для публикации", "open": "Открыть из истории", "show": "Открыть",
         "assessment": "Оценки сценария и проверка фактов",
-        "mock": "Демонстрация с тестовым сценарием",
+        "mock": "Демо-сценарий и проверенные материалы без вызовов Claude",
     },
     "uz": {
         "brand": "Sonnet Stock Pipeline", "desk": "Matbuot xizmati", "new": "Yangi video",
@@ -52,7 +52,7 @@ TEXT = {
         "log": "Batafsil jurnal", "download": "Fayllarni yuklab olish",
         "publish": "Nashr matnlari", "open": "Tarixdan ochish", "show": "Ochish",
         "assessment": "Ssenariy baholari va faktlar tekshiruvi",
-        "mock": "Sinov ssenariysi bilan namoyish",
+        "mock": "Sinov ssenariysi va tekshirilgan media, Claude ishlatilmaydi",
     },
 }
 OPTION_TEXT = {
@@ -117,6 +117,15 @@ def _result(manifest: dict | None, language: str) -> tuple:
         ))
         lines.append(f"**{lang.upper()}** · QC {metadata['qc']['status']} · "
                      f"{metadata['voice']} · {metadata['final_audit']['verdict']}")
+        if coverage := metadata["final_audit"].get("media_coverage"):
+            labels = (("Video", "Foto", "Grafika") if language == "uz"
+                      else ("Видео", "Фото", "Графика"))
+            lines.append(" · ".join(f"{label} {coverage['frames'][kind] / 30:.1f} с"
+                                    for label, kind in zip(labels, ("video", "photo", "graphics"), strict=True)))
+            if metadata["final_audit"].get("mode") == "fixture":
+                lines.append("Claude tekshiruvi bajarilmadi" if language == "uz" else "Редакторский аудит Claude не запускался")
+            if issues := metadata["final_audit"].get("issues"):
+                lines.append(" · ".join(issues))
         for platform, data in metadata["platforms"].items():
             copy.append(f"{lang.upper()} / {platform}\n{data['title']}\n{data['description']}\n"
                         + " ".join(data["hashtags"]))

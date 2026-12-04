@@ -1,7 +1,9 @@
 duration: 32
+illustrations: [dog, distance, bowl, shelter, shelter]
+graphic_scenes: [2]
 visuals:
   - medium shot of a stray dog outdoors
-  - wide shot of a person keeping distance from a nervous stray dog
+  - simple diagram showing clear separation between a person and a stray dog
   - close up of water bowl outdoors
   - calm volunteer approaching an animal shelter
   - animal shelter arrival with a volunteer by the entrance
