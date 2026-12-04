@@ -11,6 +11,12 @@ on:
         type: choice
         options: [all, azure, edge, gemini, mms]
         default: all
+      narration:
+        description: JSON with the Russian and Uzbek narration scenes
+        type: string
+      recipient:
+        description: Public certificate for the encrypted voice artifact
+        type: string
 
 permissions:
   contents: read
@@ -38,7 +44,7 @@ jobs:
           if-no-files-found: error
 
   voices:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.narration == ''
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -87,3 +93,27 @@ jobs:
         with:
           name: voice-smoke-${{ matrix.provider }}
           path: voice-output/
+
+  narration:
+    if: github.event_name == 'workflow_dispatch' && inputs.voice_provider == 'azure' && inputs.narration != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the Azure Speech adapter dependencies
+        run: python -m pip install --only-binary=:all: 'azure-cognitiveservices-speech==1.53.1' 'PyYAML>=6,<7'
+      - name: Produce encrypted Russian and Uzbek narration
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION || vars.AZURE_SPEECH_REGION }}
+          PYTHONPATH: src
+        run: python scripts/azure_narration_handoff.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azure-narration
+          path: azure-narration.cms
+          if-no-files-found: error
+          retention-days: 1
