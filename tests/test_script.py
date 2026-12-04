@@ -1,3 +1,4 @@
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -6,7 +7,15 @@ from pydantic import ValidationError
 from pipeline.brief_loader import Brief
 from pipeline.cost_tracker import CostTracker
 from pipeline.files import read_yaml
-from pipeline.llm.schemas import Criterion, LanguageAudit, SceneReview, ScriptReview, Version
+from pipeline.llm.schemas import (
+    Criterion,
+    LanguageAudit,
+    SceneReview,
+    ScriptReview,
+    StoryReview,
+    TransitionReview,
+    Version,
+)
 from pipeline.run_store import RunStore
 from pipeline.runner import CORE_STAGES, StageContext, execute
 from pipeline.script_writer import (
@@ -15,6 +24,7 @@ from pipeline.script_writer import (
     audit_stage,
     check_facts,
     repeated_points,
+    script_review_issues,
 )
 from pipeline.settings import load_settings
 
@@ -101,6 +111,12 @@ def test_high_scores_cannot_hide_a_mismatched_scene(tmp_path, monkeypatch):
                 language="ru", selected_hook=0, hook_reason="Открытие",
                 scores=[Criterion(criterion=c, score=10, reason="Тест") for c in criteria],
                 scenes=decisions, corrections=[],
+                transitions=[TransitionReview(
+                    into_scene=i, previous_quote=left["voiceover"], next_quote=right["voiceover"],
+                    reason="Из реплики следует следующее действие", outcome="pass",
+                ) for i, (left, right) in enumerate(pairwise(submitted), 2)],
+                story=StoryReview(payoff_scene=4, payoff_quote=submitted[3]["voiceover"],
+                                  outcome="pass", reason="Ответ на вопрос", language_note="Разговорная речь"),
             )])
 
     def rewrite(context, corrections, previous):
@@ -113,6 +129,29 @@ def test_high_scores_cannot_hide_a_mismatched_scene(tmp_path, monkeypatch):
     assert review["status"] == "pass"
     assert len(review["history"]) == 2
     assert review["history"][0]["languages"][0]["scenes"][1]["outcome"] == "visual_mismatch"
+
+
+def test_script_review_requires_real_evidence_for_story_payoff_and_transitions(tmp_path):
+    settings = load_settings(ROOT)
+    store = RunStore(tmp_path)
+    snapshot = store.create(Brief(task="Телефонное мошенничество"), settings, lang="uz")
+    run = store.directory(snapshot.run_id)
+    script = _fixture(StageContext(snapshot, run, {}, CostTracker(run / "cost.json", {}, warn_prompt_tokens=90_000)))
+    version, = script.versions
+    review = ScriptReview(languages=[LanguageAudit(
+        language="uz", selected_hook=0, hook_reason="Начало", corrections=[], scores=[],
+        scenes=[SceneReview(scene=i, outcome="pass", evidence=scene.voiceover,
+                            visual_evidence="Обоснование") for i, scene in enumerate(version.scenes, 1)],
+        story=StoryReview(payoff_scene=4, payoff_quote="Придуманная цитата", outcome="pass",
+                          reason="Ответ", language_note="Язык"),
+        transitions=[TransitionReview(
+            into_scene=i, previous_quote=left.voiceover, next_quote=right.voiceover,
+            outcome="weak" if i == 3 else "pass", reason="Нет логической связи",
+        ) for i, (left, right) in enumerate(pairwise(version.scenes), 2)],
+    )])
+    issues = script_review_issues(script, review)
+    assert any("точную реплику" in issue for issue in issues)
+    assert "UZ переход к сцене 3: Нет логической связи" in issues
 
 
 def test_editorial_takeaway_detects_repeated_advice_even_with_different_screen_text(tmp_path):

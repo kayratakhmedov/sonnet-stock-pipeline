@@ -9,5 +9,9 @@ anchors:
     9: A specific, immediately understandable promise rooted in the brief.
   retention:
     3: Repeated scenes and no reason to keep watching.
-    6: A coherent order with one repetitive section and no mid-story prompt.
-    9: Each scene advances the answer and longer videos renew interest every 20 to 30 seconds.
+    6: The topic is clear, but the order is interchangeable or the transition is abrupt.
+    9: Each decision creates the need for the next, and the opening question gets a clear payoff.
+  language:
+    3: Literal translation, bureaucratic filler or dialogue a viewer would not hear in daily use.
+    6: Clear wording with occasional imported syntax or stiff phrasing.
+    9: Natural spoken sentences with language and terminology that fit the audience and situation.

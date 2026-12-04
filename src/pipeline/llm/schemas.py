@@ -114,6 +114,22 @@ class SceneReview(Payload):
     repeats_scene: int | None = Field(default=None, ge=1, le=16)
 
 
+class TransitionReview(Payload):
+    into_scene: int = Field(ge=2, le=16)
+    previous_quote: Text
+    next_quote: Text
+    outcome: Literal["pass", "weak"]
+    reason: Text
+
+
+class StoryReview(Payload):
+    payoff_scene: int = Field(ge=1, le=16)
+    payoff_quote: Text
+    outcome: Literal["pass", "weak"]
+    reason: Text
+    language_note: Text
+
+
 class LanguageAudit(Payload):
     language: Language
     selected_hook: int = Field(ge=0, le=2)
@@ -121,6 +137,8 @@ class LanguageAudit(Payload):
     scores: list[Criterion]
     corrections: list[Text]
     scenes: list[SceneReview] = Field(default_factory=list)
+    transitions: list[TransitionReview] = Field(default_factory=list)
+    story: StoryReview | None = None
 
 
 class ScriptReview(Payload):

@@ -42,7 +42,7 @@ scam:
     height: 1920
     duration: 8.675333
     sha256: 3db34861a572a935725cf2f7bb160e6962db4e01c6640219c0ef2091fad30732
-  4:
+  2:
     id: "39815"
     provider: mixkit_demo
     page: https://mixkit.co/free-stock-video/young-woman-ending-a-call-39815/
@@ -53,7 +53,7 @@ scam:
     height: 1920
     duration: 6.840167
     sha256: d8d05f0ec309a8c90d05aa6398eb5cd21d0a47b1b1a2d99586f1f5536bdb5898
-  5:
+  3:
     id: "49939"
     provider: mixkit_demo
     page: https://mixkit.co/free-stock-video/portrait-of-a-woman-chatting-on-her-cell-phone-49939/
@@ -64,7 +64,7 @@ scam:
     height: 1920
     duration: 7.090417
     sha256: cc584c83d3fb9d64c92dca8dbd588eef5ae05f3c7cbfec3e3e997ba7478685ed
-  6:
+  4:
     id: "39819"
     provider: mixkit_demo
     page: https://mixkit.co/free-stock-video/young-man-on-a-call-with-bluetooth-earphones-39819/
