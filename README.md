@@ -23,7 +23,7 @@ pipeline revise --run RUN_ID --scene 3 --note "Обновить заголово
 pipeline telegram-sync
 ```
 
-Папку данных задают по приоритету `--home`, `PIPELINE_HOME`, `storage.home` и корень проекта. `--config` и `--style` дополняют основные YAML-файлы. Сохранённый запуск хранит бриф, настройки и результаты этапов. `progress.json` и `progress.jsonl` показывают ход работы, `cost.json` содержит расходы всех запросов. Пакеты находятся в `output/<id>/v1/<lang>/`, рядом с ними сохраняются версии доработок. Файл `metadata.json` указывает общий расход за запуск и выбранный TTS. Бриф может запросить до пяти вариантов через `variants`.
+Папку данных задают по приоритету `--home`, `PIPELINE_HOME`, `storage.home` и корень проекта. `--config` и `--style` дополняют основные YAML-файлы. Сохранённый запуск хранит бриф, настройки и результаты этапов. `progress.json` и `progress.jsonl` показывают ход работы, `cost.json` содержит расходы всех запросов. Пакеты находятся в `output/<id>/v1/<lang>/`, рядом с ними сохраняются версии доработок. Файл `metadata.json` указывает общий расход за запуск и выбранный TTS. Бриф может запросить несколько вариантов через `variants`.
 
 Для облачного Docker выберите проектный образ через `docker compose build` и `docker compose up`. Проверки запускаются через `docker compose run --rm pipeline make test smoke-render SMOKE_DIR=/data/checks`. Если HTTPS-прокси среды требует свой CA, сборка принимает его как секрет `proxy_ca` BuildKit.
 
