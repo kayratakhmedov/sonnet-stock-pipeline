@@ -1,0 +1,109 @@
+"""Package each rendered language and aspect with captions, credits and reports."""
+
+import shutil
+from datetime import UTC, datetime
+from itertools import islice
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from .files import PipelineError, read_json, write_json
+from .footage_stage import audited_script
+from .media import ffmpeg
+from .runner import Stage, StageContext
+
+
+def _timestamp(seconds: float) -> str:
+    total = max(0, round(seconds * 1000))
+    minutes, remainder = divmod(total, 60_000)
+    hours, minutes = divmod(minutes, 60)
+    whole, milli = divmod(remainder, 1000)
+    return f"{hours:02}:{minutes:02}:{whole:02},{milli:03}"
+
+
+def srt(words: list[dict]) -> str:
+    cues = []
+    cursor = iter(words)
+    while group := list(islice(cursor, 6)):
+        text = " ".join(word["text"] for word in group)
+        start = group[0]["start"]
+        end = max(start + .085, group[-1]["end"])
+        cues.append(f"{len(cues) + 1}\n{_timestamp(start)} --> {_timestamp(end)}\n{text}\n")
+    return "\n".join(cues)
+
+
+def package_entry(
+    output: Path, file: Path, timeline: dict, metadata: dict, checks: dict | None = None,
+) -> None:
+    output.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(file, output / "video.mp4")
+    (output / "subtitles.srt").write_text(srt(timeline["words"]), encoding="utf-8")
+    ffmpeg("-loglevel", "error", "-ss", "1.35", "-i", str(file), "-frames:v", "1",
+           "-q:v", "2", str(output / "cover.jpg"))
+    write_json(output / "metadata.json", metadata)
+    if checks is not None:
+        write_json(output / "qc_report.json", checks)
+
+
+def package(context: StageContext, _directory: Path) -> dict:
+    stage = context.run_dir / "final_audit"
+    root = context.run_dir.parent.parent / "output" / context.snapshot.run_id
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / "v1"
+    if (target / "manifest.json").exists():
+        return read_json(target / "manifest.json")
+    script = audited_script(context)
+    voices = {voice["language"]: voice for voice in context.results["music"]["versions"]}
+    credits = {
+        item["credit"]["provider"] + ":" + item["credit"]["id"]: item["credit"]
+        for row in context.results["editor"]["scenes"] for item in row["items"]
+    }
+    credits = [*credits.values(), context.results["music"]["credit"]]
+    media_cost = context.cost.report().model_dump(mode="json")
+    entries = []
+    with TemporaryDirectory(dir=root, prefix=".package-") as temporary:
+        draft = Path(temporary)
+        for entry in context.results["final_audit"]["versions"]:
+            if entry["metrics"]["status"] == "fail":
+                raise PipelineError(f"QC не пройден для {entry['language']}")
+            lang = entry["language"]
+            aspect = entry["format"]
+            key = lang if aspect == "9x16" else f"{lang}-{aspect}"
+            version = next(version for version in script.versions if version.language == lang)
+            timeline = read_json(stage / entry["timeline"])
+            reference = "\n".join(
+                f"{credit.get('author') or credit.get('provider')}: {credit.get('page') or credit.get('license_url')}"
+                for credit in credits
+            )
+            description = f"{version.description}\n\n{timeline['badge']}\n{reference}"
+            metadata = {
+                "id": context.snapshot.run_id, "language": lang, "format": aspect,
+                "title": version.title, "description": description, "hashtags": version.hashtags,
+                "platforms": {
+                    "youtube": {"title": version.title, "description": description,
+                                "hashtags": [*version.hashtags, "#Shorts"]},
+                    "instagram": {"title": version.title, "description": description,
+                                  "hashtags": version.hashtags},
+                    "telegram": {"title": version.title, "description": description,
+                                 "hashtags": version.hashtags},
+                },
+                "credits": credits, "voice": voices[lang]["provider"],
+                "alignment": voices[lang]["alignment"], "api_cost": media_cost,
+                "cost_scope": "whole_run", "qc": entry["metrics"],
+                "final_audit": {key: entry[key] for key in ("mode", "verdict", "history", "changes")},
+                "created_at": datetime.now(UTC).isoformat(),
+                "time": {"render_seconds_all_versions": context.results["render"]["seconds"]},
+            }
+            package_entry(draft / key, context.run_dir / entry["path"], timeline, metadata, entry["metrics"])
+            shutil.copyfile(context.run_dir / "script_audit/script_audit.json", draft / key / "script_audit.json")
+            shutil.copyfile(context.run_dir / "script_audit/fact_check.json", draft / key / "fact_check.json")
+            write_json(draft / key / "final_audit.json", metadata["final_audit"])
+            entries.append({"language": lang, "format": aspect, "path": key,
+                            "duration": entry["metrics"]["duration"], "verdict": entry["verdict"]})
+        manifest = {"run_id": context.snapshot.run_id, "version": 1, "directory": str(target),
+                    "versions": entries, "api_cost_usd": media_cost["total_usd"]}
+        write_json(draft / "manifest.json", manifest)
+        draft.rename(target)
+    return manifest
+
+
+PACKAGE_STAGE = Stage("package", "Упаковка и результаты", "Fayllarni tayyorlash", package)
