@@ -58,3 +58,6 @@ llm:
 footage:
   providers: [pexels, pixabay, coverr]
   min_score: 6
+
+output:
+  formats: [9x16]

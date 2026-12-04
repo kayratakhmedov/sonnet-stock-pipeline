@@ -33,6 +33,7 @@ class PipelineSettings(BaseModel):
     footage: dict[str, JsonValue] = Field(default_factory=dict)
     tts: dict[str, JsonValue] = Field(default_factory=dict)
     license_guard: dict[str, JsonValue] = Field(default_factory=dict)
+    output: dict[str, JsonValue] = Field(default_factory=dict)
     publish: dict[str, JsonValue] = Field(default_factory=dict)
 
 
