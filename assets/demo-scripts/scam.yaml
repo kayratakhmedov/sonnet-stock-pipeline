@@ -1,0 +1,35 @@
+duration: 49
+visuals:
+  - smartphone with incoming call on table
+  - neutral close up of phone keypad
+  - person lowering phone and pausing
+  - hand ends a phone conversation
+  - back of a plain bank card with no branding
+  - person checking an official website on phone
+  - simple clean desk and mobile phone
+ru:
+  hooks: [Звонящий просит код, Как проверить звонок из банка, Код из сообщения останется вашим]
+  cta: Завершите разговор и проверьте звонок по официальному номеру.
+  description: Учебная ситуация о телефонном мошенничестве. Код в примере условный.
+  hashtags: ["#ЦифроваяБезопасность", "#Демо"]
+  scenes:
+    - ["Кто-то звонит и представляется сотрудником банка. Прежде чем отвечать на вопросы, сделайте паузу.", "Сделайте паузу"]
+    - ["Если собеседник просит код из сообщения, не сообщайте его. Код подтверждения должен остаться у вас.", "Не сообщайте код"]
+    - ["В нашем учебном примере код — 0000. Это условное значение для демонстрации.", "Условный пример"]
+    - ["Не переходите по ссылкам из сообщений, которые прислал звонящий. Завершите разговор и спокойно проверьте информацию.", "Завершите разговор"]
+    - ["Найдите контакт банка самостоятельно. Проверьте номер на официальном сайте, в приложении или на обратной стороне карты.", "Найдите номер самостоятельно"]
+    - ["Позвоните по найденному официальному номеру. Опишите ситуацию и спросите, действительно ли банк пытался с вами связаться.", "Проверьте информацию"]
+    - ["Запомните последовательность: сохраните код при себе, завершите разговор и позвоните по официальному контакту.", "Три простых действия"]
+uz:
+  hooks: [Qoʻngʻiroq qilgan odam kod soʻrayapti, Bank qoʻngʻirogʻini qanday tekshirasiz, Tasdiqlash kodini oʻzingizda saqlang]
+  cta: Suhbatni tugating va rasmiy raqam orqali tekshiring.
+  description: Telefon firibgarligi haqidagi oʻquv vaziyati. Misoldagi kod shartli.
+  hashtags: ["#RaqamliXavfsizlik", "#Namoyish"]
+  scenes:
+    - ["Kimdir qoʻngʻiroq qilib, oʻzini bank xodimi deb tanishtirdi. Savollarga javob berishdan oldin bir oz toʻxtang.", "Bir oz toʻxtang"]
+    - ["Suhbatdosh xabardagi kodni soʻrasa, uni aytmang. Tasdiqlash kodi oʻzingizda qolishi kerak.", "Kodni aytmang"]
+    - ["Oʻquv misolimizda kod 0000 deb olingan. Bu namoyish uchun shartli qiymat.", "Shartli misol"]
+    - ["Qoʻngʻiroq qilgan odam yuborgan xabarlardagi havolalarni ochmang. Suhbatni tugating va maʼlumotni xotirjam tekshiring.", "Suhbatni tugating"]
+    - ["Bankning aloqa raqamini mustaqil toping. Rasmiy sayt, ilova yoki kartaning orqa tomonidagi raqamni tekshiring.", "Raqamni mustaqil toping"]
+    - ["Topgan rasmiy raqamingizga qoʻngʻiroq qiling. Vaziyatni tushuntiring va bank sizga qoʻngʻiroq qilganmi, deb soʻrang.", "Maʼlumotni tekshiring"]
+    - ["Ketma-ketlikni yodda tuting: kodni oʻzingizda saqlang, suhbatni tugating va rasmiy raqamga qoʻngʻiroq qiling.", "Uchta oddiy harakat"]

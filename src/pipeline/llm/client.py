@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import time
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -12,7 +13,7 @@ from anthropic import transform_schema
 from pydantic import BaseModel, ValidationError
 
 from ..cost_tracker import CostTracker, TokenUsage
-from ..files import PipelineError
+from ..files import PipelineError, read_json, write_json
 from ..settings import LLMSettings
 
 T = TypeVar("T", bound=BaseModel)
@@ -51,6 +52,12 @@ class Claude:
             "messages": [{"role": "user", "content": blocks}],
             "output_config": {"format": {"type": "json_schema", "schema": transform_schema(schema)}},
         }
+        fingerprint = sha256(json.dumps(params, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        directory = self.cost.path.parent / "llm-cache"
+        directory.mkdir(exist_ok=True)
+        cached = directory / f"{role}-{fingerprint}.json"
+        if cached.is_file():
+            return schema.model_validate(read_json(cached))
         with httpx.Client(base_url="https://api.anthropic.com/v1", headers=self.headers,
                           timeout=httpx.Timeout(180, connect=15)) as client:
             response = self._batch(client, params) if self.batch else self._json(
@@ -71,7 +78,9 @@ class Claude:
         )
         try:
             content = next(block["text"] for block in response["content"] if block["type"] == "text")
-            return schema.model_validate_json(content)
+            result = schema.model_validate_json(content)
+            write_json(cached, result.model_dump(mode="json"))
+            return result
         except (StopIteration, ValidationError) as exc:
             raise PipelineError(f"Claude вернул некорректный JSON для роли {role}") from exc
 

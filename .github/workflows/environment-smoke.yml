@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build shared image
-        run: docker build -t sonnet-stage0 .
+        run: docker build --build-arg INSTALL_MMS=0 --build-arg INSTALL_ALIGNMENT=0 -t sonnet-stage0 .
       - name: Lint, test and render
         run: |
           container=$(docker create sonnet-stage0 make test smoke-render SMOKE_DIR=/data/checks)
@@ -46,7 +46,7 @@ jobs:
         run: |
           install_mms=0
           if [[ "$VOICE_PROVIDER" == mms ]]; then install_mms=1; fi
-          docker build --build-arg "INSTALL_MMS=$install_mms" -t sonnet-stage0 .
+          docker build --build-arg "INSTALL_MMS=$install_mms" --build-arg INSTALL_ALIGNMENT=0 -t sonnet-stage0 .
       - name: Check Uzbek and Russian speech
         env:
           GEMINI_API_KEY: ${{ matrix.provider == 'gemini' && secrets.GEMINI_API_KEY || '' }}

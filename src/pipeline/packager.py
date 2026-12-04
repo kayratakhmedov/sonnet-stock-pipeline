@@ -53,11 +53,6 @@ def package(context: StageContext, _directory: Path) -> dict:
         return read_json(target / "manifest.json")
     script = audited_script(context)
     voices = {voice["language"]: voice for voice in context.results["music"]["versions"]}
-    credits = {
-        item["credit"]["provider"] + ":" + item["credit"]["id"]: item["credit"]
-        for row in context.results["editor"]["scenes"] for item in row["items"]
-    }
-    credits = [*credits.values(), context.results["music"]["credit"]]
     media_cost = context.cost.report().model_dump(mode="json")
     entries = []
     with TemporaryDirectory(dir=root, prefix=".package-") as temporary:
@@ -70,6 +65,11 @@ def package(context: StageContext, _directory: Path) -> dict:
             key = lang if aspect == "9x16" else f"{lang}-{aspect}"
             version = next(version for version in script.versions if version.language == lang)
             timeline = read_json(stage / entry["timeline"])
+            used = {
+                (shot["credit"]["provider"], shot["credit"]["id"]): shot["credit"]
+                for scene in timeline["scenes"] for shot in scene["shots"] if shot.get("credit")
+            }
+            credits = [*used.values(), context.results["music"]["credit"]]
             reference = "\n".join(
                 f"{credit.get('author') or credit.get('provider')}: {credit.get('page') or credit.get('license_url')}"
                 for credit in credits

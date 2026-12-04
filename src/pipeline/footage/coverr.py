@@ -16,6 +16,8 @@ class Coverr(StockProvider):
         )
         assets = []
         for item in data.get("hits", []):
+            if item.get("isPremium") or item.get("isSponsored"):
+                continue
             url = item.get("urls", {}).get("mp4_download")
             length = float(item.get("duration") or 0)
             if url and length >= 3:

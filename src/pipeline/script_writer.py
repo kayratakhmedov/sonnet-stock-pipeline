@@ -169,8 +169,17 @@ def write_checked(
 
 
 def script_stage(context: StageContext, directory: Path) -> dict:
+    prepared = context.results["brief"]
+    if prepared.get("source_url") and not prepared.get("source_text"):
+        from .source import read_article
+
+        source = read_article(prepared["source_url"])
+        prepared = {**prepared, "source_url": source["url"],
+                    "source_title": source["title"], "source_text": source["text"]}
+        context.results["brief"] = prepared
     script, facts = write_checked(context, [])
-    data = {"script": script.model_dump(mode="json"), "facts": facts.model_dump(mode="json")}
+    data = {"script": script.model_dump(mode="json"), "facts": facts.model_dump(mode="json"),
+            "brief": prepared}
     write_json(directory / "fact_check.json", {"mode": "fixture" if _mock(context) else "claude",
                                                **data["facts"]})
     return data
@@ -178,6 +187,8 @@ def script_stage(context: StageContext, directory: Path) -> dict:
 
 def audit_stage(context: StageContext, directory: Path) -> dict:
     previous = context.results["script"]
+    if previous.get("brief"):
+        context.results["brief"] = previous["brief"]
     script = Script.model_validate(previous["script"])
     facts = FactReport.model_validate(previous["facts"])
     rubric = read_yaml(project_root() / "config/audit_rubric.yaml")

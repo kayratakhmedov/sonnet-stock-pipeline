@@ -22,21 +22,18 @@ RUN --mount=type=secret,id=proxy_ca \
       export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca npm_config_cafile=/run/secrets/proxy_ca; \
     fi && npm ci --prefix renderer --no-audit --no-fund && npm run --prefix renderer browser
 RUN python3 -m venv /opt/venv
-COPY pyproject.toml ./
-COPY src ./src
-ARG INSTALL_MMS=0
-ARG INSTALL_ALIGNMENT=0
-RUN --mount=type=secret,id=proxy_ca \
+ARG INSTALL_MMS=1
+ARG INSTALL_ALIGNMENT=1
+RUN --mount=type=bind,source=.,target=/source --mount=type=secret,id=proxy_ca \
+    cp -a /source/. /app/ && \
     if [ -f /run/secrets/proxy_ca ]; then export PIP_CERT=/run/secrets/proxy_ca; fi && \
     pip install --no-cache-dir '.[dev,web]' && \
     if [ "$INSTALL_MMS" = 1 ]; then \
     pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3' && \
     pip install --no-cache-dir '.[mms]'; \
     fi && \
-    if [ "$INSTALL_ALIGNMENT" = 1 ]; then pip install --no-cache-dir '.[alignment]'; fi
-
-COPY . .
-RUN mkdir -p /data && chown -R node:node /app /data
+    if [ "$INSTALL_ALIGNMENT" = 1 ]; then pip install --no-cache-dir '.[alignment]'; fi && \
+    mkdir -p /data && chown -R node:node /app /data
 USER node
 EXPOSE 3000
 CMD ["python", "-m", "web.app"]

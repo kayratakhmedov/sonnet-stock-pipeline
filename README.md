@@ -1,77 +1,42 @@
 # Sonnet Stock Pipeline
 
-Облачный конвейер коротких официальных видео на узбекском и русском языках. Текущая версия проверяет окружение и подготавливает брифы с возобновлением запуска. ТЗ и журнал этапов находятся в [SPEC.md](SPEC.md) и [docs/progress.md](docs/progress.md).
+Облачный конвейер коротких официальных видео на узбекском и русском. Принимает задачу, тезисы или ссылку, проверяет сценарий, подбирает кадры, озвучивает и монтирует ролик, сохраняет субтитры, обложку, кредиты и отчёты. На тесте используется вымышленное ведомство Demo Agency. [ТЗ](SPEC.md) · [Журнал этапов](docs/progress.md)
 
-## Подготовить бриф в облаке
+## Запуск в облаке
 
 ```bash
-pipeline quick --agency "Demo Agency" --task "Как экономить воду"
-pipeline run --brief briefs/queue/brief.yaml
+make setup
+make test
+pipeline run --brief briefs/demo-01.yaml --mock
+pipeline quick --agency "Demo Agency" --task "Как экономить воду" --mock
 pipeline run --resume RUN_ID
 ```
 
-После установки проекта команда `pipeline` также доступна как `python -m pipeline.cli`. Бриф принимает задачу, текст фактов и HTTP(S)-ссылку. Другие поля и примеры YAML есть в [§5.1 ТЗ](SPEC.md#51-brief-loader). По умолчанию запуск включает узбекский и русский. Флаг `--lang uz` или `--lang ru` выбирает один язык. В `quick` файл фактов передаётся через `--facts facts.txt`, ссылка через `--url`.
+Для работы с провайдерами заполните секреты среды или игнорируемый `.env` по списку в `.env.example` и запустите команду без `--mock`. В режиме демо сценарии и оценки аудиторов берутся из тестовых данных, а озвучка и MP4 производятся конвейером. Без ключа Pexels поиск выполняют остальные настроенные провайдеры.
 
-Перейдите к нужному каталогу данных через `--home` или `PIPELINE_HOME`. Приоритет каталога данных идёт от флага к переменной окружения, затем к `storage.home` в YAML и корню репозитория. Флаги `--config` и `--style` дополняют основные YAML-файлы из `config/`. Конфиг, бриф и выбранные языки сохраняются в `runs/<id>/run.json`. Повтор с `--resume` использует эти настройки и завершённые этапы. Для другого брифа, языка или конфигурации создайте новый запуск.
-
-`progress.json` содержит последнее событие, `progress.jsonl` хранит двуязычный журнал, `cost.json` хранит расходы API в долларах. Итог команды в stdout содержит идентификатор, языки, готовые и восстановленные шаги и стоимость. Сообщения о ходе работы идут в stderr.
-
-На этапе 1 выполняется подготовка брифа. Ссылка сохраняется для загрузки источника на этапе сценария. Вызовы Claude и производство ролика добавляются по следующим этапам ТЗ.
-
-## Проверить окружение в облаке
-
-Нужны Python 3.11+, Node.js 24, FFmpeg и шрифт Noto Sans с кириллицей. Выполняйте команды в Codex Cloud или другом облачном исполнителе.
+`--through script_audit` останавливает запуск после подготовки сценария и редакторского аудита. `--lang uz` или `--lang ru` выбирает один язык. Для брифа без YAML используйте `quick`, `--facts facts.txt` и `--url URL`. Поля YAML описаны в [§5.1 ТЗ](SPEC.md#51-brief-loader).
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-make setup
-make test
-make smoke-render
+pipeline batch briefs/queue/
+pipeline revise --run RUN_ID --scene 3 --note "Нужен более крупный план"
+pipeline revise --run RUN_ID --scene 3 --note "Обновить заголовок" --text "Оставьте чистую воду"
+pipeline telegram-sync
 ```
 
-На выходе `runs/environment-check/smoke.mp4`. FFprobe проверяет H.264, 1080×1920, 30 fps и длительность 3 с. FFmpeg декодирует весь файл. Если облачная среда использует HTTPS-прокси, включите `NODE_USE_ENV_PROXY=1` и укажите доверенный системный CA через `NODE_EXTRA_CA_CERTS`.
+Папку данных задают по приоритету `--home`, `PIPELINE_HOME`, `storage.home` и корень проекта. `--config` и `--style` дополняют основные YAML-файлы. Сохранённый запуск хранит бриф, настройки и результаты этапов. `progress.json` и `progress.jsonl` показывают ход работы, `cost.json` содержит расходы всех запросов. Пакеты находятся в `output/<id>/v1/<lang>/`, рядом с ними сохраняются версии доработок. Файл `metadata.json` указывает общий расход за запуск и выбранный TTS. Бриф может запросить до пяти вариантов через `variants`.
 
-Та же проверка в контейнере:
+Для облачного Docker выберите проектный образ через `docker compose build` и `docker compose up`. Проверки запускаются через `docker compose run --rm pipeline make test smoke-render SMOKE_DIR=/data/checks`. Если HTTPS-прокси среды требует свой CA, сборка принимает его как секрет `proxy_ca` BuildKit.
 
-```bash
-docker compose build
-docker compose run --rm pipeline make test smoke-render SMOKE_DIR=/data/checks
-```
+## Веб-интерфейс и автоматизация
 
-Если облачный прокси подменяет TLS-сертификат, передайте системный CA как секрет сборки BuildKit. Он доступен только во время установки зависимостей.
+Для Gradio заполните `WEB_USERNAME` и `WEB_PASSWORD`. Просмотр сценария, повторы, очередь и одобрение используют те же функции, что CLI. [Запуск и приватный Docker Space](web/README.md)
 
-```bash
-docker build --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY \
-  --secret id=proxy_ca,src=/etc/ssl/certs/ca-certificates.crt -t sonnet-stock-pipeline .
-docker run --rm sonnet-stock-pipeline make test smoke-render SMOKE_DIR=/data/checks
-```
+В GitHub Actions workflow **Render short videos** принимает путь к YAML при ручном запуске и обрабатывает `briefs/queue/` по расписанию. Секреты добавляются через **Settings → Secrets and variables → Actions**. При использовании Telegram команда `telegram-sync` принимает решения и пояснения. Для доступа YouTube Data API может понадобиться проверка приложения Google. Публикация на тестовом этапе выключена.
 
-На GitHub запустите workflow **Environment smoke checks**. Рендер и результаты проверки голосов доступны в артефактах запуска.
+## Источники, качество и лицензии
 
-## Проверить озвучку
-
-```bash
-make smoke-voices PROVIDER=edge
-make smoke-voices PROVIDER=gemini
-make smoke-voices PROVIDER=mms
-```
-
-Каждая проверка создаёт отчёт JSON и, при успешном синтезе, два коротких аудиофайла в `runs/environment-check/voices/`. Для Gemini нужен `GEMINI_API_KEY` в секретах среды или в игнорируемом `.env`. Модель `gemini-3.8-flash-lite-tts` выбрана по актуальной документации Google с поддержкой обоих языков и бесплатным уровнем. [Gemini TTS](https://ai.google.dev/gemini-api/docs/speech-generation) · [Тарифы](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash-lite-tts)
-
-Для MMS установите CPU-версию PyTorch и зависимости `mms`. В Docker передайте `INSTALL_MMS=1` при сборке. Модели MMS доступны по лицензии CC BY-NC 4.0 для некоммерческого теста. [Узбекская модель](https://huggingface.co/facebook/mms-tts-uzb-script_cyrillic) · [Русская модель](https://huggingface.co/facebook/mms-tts-rus)
-
-```bash
-python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3'
-python -m pip install -e '.[mms]'
-```
-
-## Исходные материалы и лицензия рендера
-
-Официальные навыки Remotion закреплены в `skills-lock.json` и установлены для Codex и Claude Code. При работе с платной лицензией Remotion используйте лицензионный ключ, предоставленный владельцем среды. Технический рендер запускается с `--is-production=false`. [Навыки Remotion](https://github.com/remotion-dev/skills) · [Условия Remotion](https://www.remotion.dev/docs/license/pricing)
-
-Референсы MoneyPrinterTurbo и short-video-maker хранятся в игнорируемом `vendor_reference/`. Оба используют MIT. [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) · [short-video-maker](https://github.com/gyoridavid/short-video-maker)
-
-## Подключить GitHub
-
-Для публикации нужен пустой приватный репозиторий `sonnet-stock-pipeline` и доступ GitHub-коннектора Codex к нему. Секреты для Actions добавляются через **Settings → Secrets and variables → Actions** с именами из `.env.example`. Для проверок этапа 0 из ключей используется только `GEMINI_API_KEY`. При его отсутствии Gemini отмечается как пропущенный, остальные проверки запускаются независимо.
+- Для Pexels и Pixabay сохраняются страница клипа, автор и лицензия. License Guard в тестовом конфиге пишет решения в отчёт. Включите его перед публикацией. [Pexels](https://www.pexels.com/license/) · [Pixabay](https://pixabay.com/service/license-summary/)
+- Для Coverr API на бесплатном Demo-тарифе требуется указать Coverr и автора, если он указан. Адаптеры исключают помеченные платные и спонсорские позиции. Музыка ищется через `GET /audios` и загружается при наличии разрешённой ссылки. Для Pixabay Music публичный API не подтверждён. При отсутствии доступного трека используется локальная лицензированная библиотека или оригинальная инструментальная подложка проекта. [Coverr API](https://api.coverr.co/docs/audios/) · [Лицензия Coverr](https://coverr.co/license)
+- Основной голос — Edge TTS. Запасные варианты — Gemini и Meta MMS. В Docker включаются CPU PyTorch и faster-whisper. MMS разрешён для некоммерческого теста по CC BY-NC 4.0. [Узбекская модель MMS](https://huggingface.co/facebook/mms-tts-uzb-script_cyrillic) · [Русская модель MMS](https://huggingface.co/facebook/mms-tts-rus)
+- CLIP доступен через дополнительную зависимость `.[vision]`. При отсутствии модели кандидаты отбираются по метаданным, затем проверяются по контактным листам. Claude и реальные стоки используют ключи среды.
+- Установлены официальные навыки Remotion для Codex и Claude Code. Материалы тестового прогона маркируются как такие через флаг Remotion `--is-production=false`. Референсы MoneyPrinterTurbo и short-video-maker используются по MIT. [Навыки Remotion](https://github.com/remotion-dev/skills) · [Лицензия Remotion](https://www.remotion.dev/docs/license/pricing) · [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) · [short-video-maker](https://github.com/gyoridavid/short-video-maker)

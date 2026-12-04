@@ -152,7 +152,7 @@ def revise(store: RunStore, run_id: str, scene: int, note: str, *, label: str = 
                 bounds = apply_revision(timeline, scene, "replace_clip", new_label=label)
                 target = timeline["scenes"][scene - 1]
                 for index, (shot, item) in enumerate(zip(target["shots"], replacement, strict=False)):
-                    kind = "photo" if str(item["path"]).endswith(".jpg") else "video"
+                    kind = item.get("kind", "video")
                     filename = _prepare_asset(item, public, f"{key}-edit-{version}-{index}", kind,
                                               (shot["to"] - shot["from"]) / FPS,
                                               timeline["width"], timeline["height"])

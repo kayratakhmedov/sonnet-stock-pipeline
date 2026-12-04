@@ -9,6 +9,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the shared cloud image
-        run: docker build -t sonnet-pipeline-ci .
+        run: docker build --build-arg INSTALL_MMS=0 --build-arg INSTALL_ALIGNMENT=0 -t sonnet-pipeline-ci .
       - name: Lint and test
         run: docker run --rm sonnet-pipeline-ci make test

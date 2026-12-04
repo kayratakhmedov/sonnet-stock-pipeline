@@ -1,14 +1,71 @@
 """Choose licensed music or generate a neutral, original demo bed."""
 
+import logging
+import os
 import wave
 from pathlib import Path
 
 import numpy as np
 
-from .files import read_yaml
+from .files import PipelineError, read_yaml
+from .footage.base import download
+from .footage.coverr import Coverr
+from .media import ffmpeg
 
 BPM = 112
 CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
+LOGGER = logging.getLogger(__name__)
+
+
+def _tempo(path: Path, work: Path) -> int:
+    analyzed = work / "tempo-reference.wav"
+    ffmpeg("-loglevel", "error", "-i", str(path), "-ac", "1", "-ar", "8000", "-t", "40",
+           str(analyzed))
+    with wave.open(str(analyzed), "rb") as wav:
+        samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2").astype(float)
+    groups = samples[:len(samples) // 160 * 160].reshape(-1, 160)
+    onset = np.maximum(0, np.diff(np.sqrt(np.mean(groups * groups, axis=1))))
+    centered = onset - onset.mean()
+    correlation = np.correlate(centered, centered, mode="full")[len(centered) - 1:]
+    if len(correlation) < 50 or correlation[0] <= 0:
+        return 0
+    lag = int(np.argmax(correlation[20:43])) + 20
+    return round(3000 / lag)
+
+
+def _coverr(seconds: float, cache: Path, work: Path) -> tuple[Path, dict, int] | None:
+    key = os.getenv("COVERR_API_KEY")
+    if not key:
+        return None
+    provider = Coverr(key, cache / "stock-search")
+    headers = {"Authorization": f"Bearer {key}"}
+    try:
+        body = provider.request("https://api.coverr.co/audios", headers=headers, params={
+            "query": "corporate instrumental", "page_size": 12, "filter": "is_premium:false",
+        })
+        for item in body.get("hits", []):
+            instruments = " ".join(item.get("instruments") or []).lower()
+            if item.get("isPremium") or float(item.get("duration") or 0) < seconds or "vocals" in instruments:
+                continue
+            urls = item.get("urls") or {}
+            if not urls.get("masterDownload"):
+                detail = provider.request(f"https://api.coverr.co/audios/{item['id']}", headers=headers)
+                urls = detail.get("urls") or {}
+            if not (url := urls.get("masterDownload")):
+                continue
+            track = download(url, cache / "stock-music", ".wav", max_bytes=60_000_000)
+            bpm = _tempo(track, work)
+            if not 100 <= bpm <= 128:
+                continue
+            creator = item.get("createdBy")
+            if isinstance(creator, dict):
+                creator = creator.get("name") or creator.get("username")
+            return track, {"id": str(item["id"]), "title": item["title"],
+                           "author": creator or "Coverr", "provider": "coverr",
+                           "page": "https://coverr.co", "license_url": provider.license_url}, bpm
+    except (PipelineError, ValueError, KeyError) as exc:
+        LOGGER.warning("Музыка Coverr недоступна (%s)", type(exc).__name__)
+    return None
 
 
 def bed(path: Path, seconds: float) -> None:
@@ -36,7 +93,9 @@ def bed(path: Path, seconds: float) -> None:
         stream.writeframes(pcm.tobytes())
 
 
-def choose(root: Path, directory: Path, seconds: float) -> tuple[Path, dict, int]:
+def choose(
+    root: Path, directory: Path, seconds: float, *, cache: Path | None = None,
+) -> tuple[Path, dict, int]:
     library = root / "assets/music"
     index = library / "index.yaml"
     tracks = read_yaml(index).get("tracks", []) if index.exists() else []
@@ -49,6 +108,8 @@ def choose(root: Path, directory: Path, seconds: float) -> tuple[Path, dict, int
     if candidates:
         track = min(candidates, key=lambda item: item["duration"])
         return library / Path(track["file"]).name, track, track["bpm"]
+    if cache is not None and (remote := _coverr(seconds, cache, directory)):
+        return remote
     path = directory / "original-bed.wav"
     bed(path, seconds)
     return path, {"title": "Sonnet neutral bed", "author": "Sonnet Stock Pipeline",

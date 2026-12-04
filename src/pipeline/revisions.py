@@ -1,12 +1,13 @@
 """Render just an affected range, then splice it into a finished video."""
 
 import shutil
+from itertools import pairwise
 from pathlib import Path
 
 from .files import PipelineError, write_json
 from .media import ffmpeg
 from .render import render_video
-from .timeline_builder import FPS
+from .timeline_builder import FPS, cuts_between
 
 
 def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label: str = "") -> tuple[int, int]:
@@ -14,8 +15,10 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
         raise PipelineError("Номер сцены выходит за пределы сценария")
     scene = timeline["scenes"][scene_number - 1]
     if action == "captions":
-        timeline["captionScale"] = max(.75, timeline["captionScale"] - .1)
-        return 0, timeline["endAt"]
+        scales = timeline.setdefault("captionOverrides", {})
+        old = scales.get(str(scene_number), timeline["captionScale"])
+        scales[str(scene_number)] = max(.75, old - .1)
+        return scene["from"], scene["to"]
     if action == "hook":
         if new_label:
             timeline["hook"] = new_label
@@ -27,8 +30,17 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
         for shot in scene["shots"]:
             shot.update(asset=None, kind="kinetic", motion=-.7)
     elif action == "pace":
-        for left_index, shot in enumerate(scene["shots"]):
-            shot["motion"] = 0 if left_index % 2 else -.6
+        words = [word for word in timeline["words"]
+                 if scene["from"] <= round(word["start"] * FPS) < scene["to"]]
+        points = cuts_between(scene["from"], scene["to"], words, [], False, fast=True)
+        shots = []
+        for index, (left, right) in enumerate(pairwise(points)):
+            previous = scene["shots"][index] if index < len(scene["shots"]) else None
+            media = previous if previous and right - left <= previous["to"] - previous["from"] else {}
+            shots.append({"from": left, "to": right, "asset": media.get("asset"),
+                          "kind": media.get("kind", "kinetic"),
+                          "motion": -.65 if index % 2 else .8, "credit": media.get("credit")})
+        scene["shots"] = shots
     else:
         raise PipelineError(f"Неизвестный тип доработки: {action}")
     return scene["from"], scene["to"]

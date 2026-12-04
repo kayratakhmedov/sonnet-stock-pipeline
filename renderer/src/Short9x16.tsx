@@ -26,6 +26,7 @@ export type Timeline = {
   colors: {navy: string; paper: string; accent: string};
   font: string;
   captionScale: number;
+  captionOverrides?: Record<string, number>;
   showSteps: boolean;
 };
 
@@ -123,9 +124,11 @@ const Captions = ({video}: {video: Timeline}) => {
   }), [video.words]);
   const current = pages.find(page => time >= page.startMs && time < page.startMs + page.durationMs);
   if (!current || frame >= video.endAt) return null;
+  const index = video.scenes.findIndex(scene => frame >= scene.from && frame < scene.to) + 1;
+  const captionScale = video.captionOverrides?.[String(index)] ?? video.captionScale;
   return <div style={{position: 'absolute', left: '11%', width: '74%',
     bottom: video.height / video.width > 1.3 ? '22%' : '14%',
-    color: video.colors.paper, fontWeight: 700, fontSize: Math.min(48, video.width * .046) * video.captionScale,
+    color: video.colors.paper, fontWeight: 700, fontSize: Math.min(48, video.width * .046) * captionScale,
     lineHeight: 1.24, letterSpacing: '-.02em', textShadow: '0 2px 8px #000b'}}>
     <span style={{background: '#071a2ce8', padding: '7px 12px', borderRadius: 7,
       boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone'}}>

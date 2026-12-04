@@ -18,7 +18,7 @@ FPS = 30
 FORMATS = {"9x16": (1080, 1920), "16x9": (1920, 1080), "1x1": (1080, 1080)}
 
 
-def cuts_between(start: int, end: int, words: list[dict], grid: list[float], long: bool) -> list[int]:
+def cuts_between(start: int, end: int, words: list[dict], grid: list[float], long: bool, *, fast: bool = False) -> list[int]:
     boundaries = {round(word[key] * FPS) for word in words for key in ("start", "end")}
     for beat in grid:
         if not any(word["start"] < beat < word["end"] for word in words):
@@ -26,6 +26,8 @@ def cuts_between(start: int, end: int, words: list[dict], grid: list[float], lon
     cuts = [start]
     limits = (60, 105) if long else (45, 76)
     rhythm = (62, 51, 70, 57, 65) if not long else (82, 70, 94, 73)
+    if fast:
+        limits, rhythm = (36, 62), (47, 54, 40, 55)
     while end - cuts[-1] > limits[1]:
         previous = cuts[-1]
         target = previous + rhythm[(len(cuts) - 1) % len(rhythm)]
@@ -72,8 +74,9 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
     style = snapshot.settings.style
     selected = context.results["script_audit"]["audit"]["selected"].get(lang, 0)
     original = context.run_dir / "music" / "original-bed.wav"
-    grid = beats(original, voice["duration"], context.results["music"]["bpm"],
-                 original=original.is_file()) if original.is_file() else []
+    beat_source = original if original.is_file() else context.results["music"].get("music_file")
+    grid = (beats(Path(beat_source), voice["duration"], context.results["music"]["bpm"],
+                  original=original.is_file()) if beat_source else [])
     scenes = []
     words = []
     for index, (scene, timed, footage) in enumerate(zip(
@@ -98,7 +101,8 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
                 except PipelineError:
                     kind = "kinetic"
             shots.append({"from": left, "to": right, "asset": asset, "kind": kind,
-                          "motion": (1, -.6, .2, 0)[(index + j) % 4]})
+                          "motion": (1, -.6, .2, 0)[(index + j) % 4],
+                          "credit": row["credit"] if row and asset else None})
         scenes.append({"from": start, "to": next_end, "label": scene.on_screen_text,
                        "shots": shots})
     audio = f"{lang}-mix.wav"

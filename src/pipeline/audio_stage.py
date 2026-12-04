@@ -139,7 +139,9 @@ def narration(context: StageContext, directory: Path) -> dict:
 def mix_audio(context: StageContext, directory: Path) -> dict:
     script = audited_script(context)
     wanted = script.duration_sec
-    music, credit, bpm = choose(project_root(), directory, wanted)
+    cache = context.run_dir.parent.parent / "cache"
+    live_music = context.snapshot.settings.pipeline.llm.provider != "mock"
+    music, credit, bpm = choose(project_root(), directory, wanted, cache=cache if live_music else None)
     output = []
     for voice in context.results["tts"]["voices"]:
         language = voice["language"]
@@ -175,7 +177,7 @@ def mix_audio(context: StageContext, directory: Path) -> dict:
             **voice, "path": mixed.name, "duration": seconds, "scenes": adjusted,
             "end_card": end_card, "speed": speed,
         })
-    return {"versions": output, "credit": credit, "bpm": bpm}
+    return {"versions": output, "credit": credit, "bpm": bpm, "music_file": None if music.parent == directory else str(music)}
 
 
 AUDIO_STAGES = (
