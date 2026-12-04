@@ -32,7 +32,12 @@ def test_azure_is_selected_only_with_both_settings(tmp_path, monkeypatch, config
     assert words[0]["text"] == "Проверка"
 
 
-def test_azure_sends_ssml_and_preserves_word_boundaries(tmp_path, monkeypatch):
+@pytest.mark.parametrize("voice,has_boundary", [
+    ("uz-UZ-MadinaNeural", True), ("ru-RU-Masha:MAI-Voice-2-Flash", False),
+])
+def test_azure_sends_ssml_and_preserves_available_word_boundaries(
+    tmp_path, monkeypatch, voice, has_boundary,
+):
     sdk = pytest.importorskip("azure.cognitiveservices.speech")
     monkeypatch.setenv("AZURE_SPEECH_KEY", "fixture")
     monkeypatch.setenv("AZURE_SPEECH_REGION", "westeurope")
@@ -54,16 +59,18 @@ def test_azure_sends_ssml_and_preserves_word_boundaries(tmp_path, monkeypatch):
             prosody = document.find(".//{*}prosody")
             assert prosody.text == "Suv & hayot "
             assert prosody.find("{*}break").get("time") == "700ms"
-            assert document.find("{*}voice").get("name") == "uz-UZ-MadinaNeural"
-            self.callback(SimpleNamespace(text="hayot", audio_offset=2_500_000,
-                                          duration=timedelta(milliseconds=170),
-                                          boundary_type=sdk.SpeechSynthesisBoundaryType.Word))
+            assert document.find("{*}voice").get("name") == voice
+            if has_boundary:
+                self.callback(SimpleNamespace(text="hayot", audio_offset=2_500_000,
+                                              duration=timedelta(milliseconds=170),
+                                              boundary_type=sdk.SpeechSynthesisBoundaryType.Word))
             return SimpleNamespace(get=lambda: SimpleNamespace(
                 reason=sdk.ResultReason.SynthesizingAudioCompleted, audio_data=pcm.getvalue(),
             ))
 
     monkeypatch.setattr(sdk, "SpeechSynthesizer", SpeechSynthesizer)
     output = tmp_path / "voice.wav"
-    marks = azure._synthesize("Suv & hayot [pause: 0.7s] Suv.", "uz-UZ-MadinaNeural", "+8%", output)
-    assert marks == [{"text": "hayot", "start": .25, "end": pytest.approx(.42)}]
+    marks = azure._synthesize("Suv & hayot [pause: 0.7s] Suv.", voice, "+8%", output)
+    expected = [{"text": "hayot", "start": .25, "end": pytest.approx(.42)}] if has_boundary else []
+    assert marks == expected
     assert output.read_bytes() == pcm.getvalue()

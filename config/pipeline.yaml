@@ -5,7 +5,7 @@ tts:
   azure:
     voices:
       uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
-      ru: {female: ru-RU-SvetlanaNeural, male: ru-RU-DmitryNeural}
+      ru: {female: 'ru-RU-Masha:MAI-Voice-2-Flash', male: ru-RU-DmitryNeural}
   edge:
     voices:
       uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
