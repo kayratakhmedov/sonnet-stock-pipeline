@@ -95,6 +95,7 @@ def test_high_scores_cannot_hide_a_mismatched_scene(tmp_path, monkeypatch):
             decisions = [SceneReview(
                 scene=i, outcome="visual_mismatch" if i == 2 and entry["illustration"] == "tap" else "pass",
                 evidence=entry["voiceover"], correction="Замените кран на обозначение дистанции" if i == 2 else "",
+                visual_evidence="Проверка запланированного изображения",
             ) for i, entry in enumerate(submitted, 1)]
             return ScriptReview(languages=[LanguageAudit(
                 language="ru", selected_hook=0, hook_reason="Открытие",

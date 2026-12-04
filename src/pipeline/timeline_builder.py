@@ -154,7 +154,9 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
     frames = round(voice["duration"] * FPS)
     end = frames - round(voice["end_card"] * FPS)
     style = snapshot.settings.style
-    selected = context.results["script_audit"]["audit"]["selected"].get(lang, 0)
+    audit = context.results["script_audit"]["audit"]
+    selected = audit["selected"].get(lang, 0)
+    use_illustrations = audit["status"] == "pass" or audit.get("mode") == "fixture"
     original = context.run_dir / "music" / "original-bed.wav"
     beat_source = original if original.is_file() else context.results["music"].get("music_file")
     grid = (beats(Path(beat_source), voice["duration"], context.results["music"]["bpm"],
@@ -177,7 +179,8 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
         shots, reason = _scene_shots(footage, points, public, f"{lang}-{aspect}-{index + 1}", width, height)
         scenes.append({"from": start, "to": next_end, "label": scene.on_screen_text,
                        "chapter": scene.chapter, "intent": scene.visual_intent, "shots": shots,
-                       "illustration": scene.illustration if reason not in {"review_rejected", "demo_script_changed"} else None,
+                       "illustration": scene.illustration if use_illustrations
+                       and reason not in {"review_rejected", "demo_script_changed"} else None,
                        "visualMode": scene.visual_mode, "mediaReason": reason})
     audio = f"{lang}-mix.wav"
     target = public / audio

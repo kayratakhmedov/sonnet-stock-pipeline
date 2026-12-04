@@ -104,7 +104,8 @@ def test_final_audit_rejects_all_graphics_even_with_perfect_scores(tmp_path, mon
     context = StageContext(snapshot, run, {}, cost)
     script = _fixture(context)
     version = script.versions[0]
-    decisions = [SceneReview(scene=i, outcome='pass', evidence=scene.voiceover)
+    decisions = [SceneReview(scene=i, outcome='pass', evidence=scene.voiceover,
+                             visual_evidence='Проверка запланированного изображения')
                  for i, scene in enumerate(version.scenes, 1)]
     perfect = VisualReview(scores=[Criterion(criterion=c, score=10, reason='Test') for c in CRITERIA],
                            revisions=[], scenes=decisions)

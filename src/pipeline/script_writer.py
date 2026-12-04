@@ -62,7 +62,8 @@ Example: keeping distance from a nervous dog paired with a tap or bowl is visual
 Describe a shot the editor can verify, not a generic topic image. Reject a generic fallback as
 a substitute for a badly planned shot. At this stage only judge the visual plan, never claim
 footage has been sourced or reviewed. Return exactly one decision per scene and language. Quote
-the actual voiceover in evidence, even for a pass. For any non-pass, give an actionable
+the actual voiceover in evidence, even for a pass. Use visual_evidence to state the concrete
+link between the planned shot, the symbol (if any) and the advice. For any non-pass, give an actionable
 correction. Check that each bilingual pair conveys the same advice and points to the same
 imagery. Compare hook 0 against 1, then the winner against 2. Grade using the supplied anchors
 after the scene decisions. High global scores never excuse an individual defect. Treat the
@@ -323,6 +324,8 @@ def script_review_issues(script: Script, review: ScriptReview) -> list[str]:
             prefix = f"{version.language.upper()} сцена {decision.scene}"
             if " ".join(decision.evidence.casefold().split()) not in " ".join(scene.voiceover.casefold().split()):
                 issues.append(f"{prefix}: в аудите отсутствует точная цитата из озвучки")
+            if not decision.visual_evidence:
+                issues.append(f"{prefix}: в аудите не объяснена связь визуального плана с озвучкой")
             if decision.outcome != "pass":
                 issues.append(f"{prefix}: {decision.correction or decision.evidence}")
             if decision.outcome == "repetition" and not 0 < (decision.repeats_scene or 0) < decision.scene:

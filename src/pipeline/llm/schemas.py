@@ -109,6 +109,7 @@ class SceneReview(Payload):
     scene: int = Field(ge=1, le=16)
     outcome: Literal["pass", "repetition", "visual_mismatch", "weak"]
     evidence: Text
+    visual_evidence: str = ""
     correction: str = ""
     repeats_scene: int | None = Field(default=None, ge=1, le=16)
 
