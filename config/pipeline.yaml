@@ -54,3 +54,7 @@ llm:
         cache_write_1h: "1.00"
         cache_read: "0.05"
       batch_multiplier: "0.5"
+
+footage:
+  providers: [pexels, pixabay, coverr]
+  min_score: 6

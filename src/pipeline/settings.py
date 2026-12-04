@@ -30,6 +30,7 @@ class PipelineSettings(BaseModel):
 
     storage: StorageSettings = Field(default_factory=StorageSettings)
     llm: LLMSettings
+    footage: dict[str, JsonValue] = Field(default_factory=dict)
     tts: dict[str, JsonValue] = Field(default_factory=dict)
     license_guard: dict[str, JsonValue] = Field(default_factory=dict)
     publish: dict[str, JsonValue] = Field(default_factory=dict)
