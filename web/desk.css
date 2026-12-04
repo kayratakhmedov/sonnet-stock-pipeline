@@ -13,7 +13,7 @@ body { color:var(--ink); background:var(--paper); }
 .segment.running i { background:#b2e4d9; }
 .segment.running i::after { min-width:18%; background:linear-gradient(100deg,#1c9b86,#8cf0d9,#1c9b86); background-size:220% 100%; animation:move 1.9s linear infinite; }
 .segment.retrying i { background:#d99125; }
-.segment.needs_human i { background:#33aaa3; }
+.segment.needs_human i, .segment.draft i { background:#33aaa3; }
 .segment.error i { background:#c45057; }
 .progress-summary { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem; padding-top:14px; }
 .progress-summary span { font-variant-numeric:tabular-nums; color:#4b6577; }

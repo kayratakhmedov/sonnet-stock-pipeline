@@ -10,7 +10,7 @@ STAGES = [
     ({"script_audit"}, "Аудит сценария", "Ssenariy auditi"),
     ({"shot_plan", "footage", "editor"}, "Кадры", "Kadrlar"),
     ({"tts"}, "Озвучка", "Ovoz"),
-    ({"music", "render"}, "Монтаж", "Montaj"),
+    ({"music", "composition", "render"}, "Монтаж", "Montaj"),
     ({"qc", "final_audit"}, "Проверка", "Tekshiruv"),
     ({"package", "approval"}, "Готово", "Tayyor"),
 ]
@@ -20,6 +20,7 @@ LABELS = {
     "done": ("✓", "Готово", "Tayyor"),
     "retrying": ("↻", "Исправление", "Tuzatilmoqda"),
     "needs_human": ("◇", "Ждёт решения", "Qaror kutilmoqda"),
+    "draft": ("◇", "Черновик", "Qoralama"),
     "error": ("!", "Ошибка", "Xato"),
 }
 
@@ -53,11 +54,11 @@ def strip(entries: list[dict], job: dict, language: str, past_seconds: list[floa
     status = job.get("status", "queued")
     if status == "done":
         stage_states = ["done"] * len(STAGES)
-    elif status in {"review", "error"}:
-        stage_states[max(0, position)] = "needs_human" if status == "review" else "error"
+    elif status in {"review", "blocked", "error", "draft"}:
+        stage_states[max(0, position)] = {"error": "error", "draft": "draft"}.get(status, "needs_human")
     elif position >= 0:
         stage_states[position] = selected.get("status", "running")
-    percent = 100 if status == "done" else selected.get("overall_percent", 0)
+    percent = 100 if status in {"done", "draft"} else selected.get("overall_percent", 0)
     segments = []
     for index, (_, ru, uz_title) in enumerate(STAGES):
         state = stage_states[index]
@@ -73,6 +74,10 @@ def strip(entries: list[dict], job: dict, language: str, past_seconds: list[floa
     )
     if status == "done":
         message = "Natija tayyor" if uz else "Результат готов"
+    if status == "draft":
+        message = "Qoralama koʻrib chiqish uchun tayyor" if uz else "Черновик на редакторскую проверку"
+    if status in {"review", "blocked"}:
+        message = job.get("issue_uz" if uz else "issue", message)
     if status == "error":
         message = job.get("error", message)
     timing = _eta(job, past_seconds, percent)

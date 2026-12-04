@@ -60,6 +60,11 @@ def description_with_credits(body: str, badge: str, credits: list[dict]) -> str:
     return f"{body}\n\n{badge}\n{reference}"
 
 
+def package_status(manifest: dict) -> str:
+    versions = manifest["versions"]
+    return "done" if versions and all(entry["verdict"] in {"good", "excellent"} for entry in versions) else "draft"
+
+
 def package(context: StageContext, _directory: Path) -> dict:
     stage = context.run_dir / "final_audit"
     root = context.run_dir.parent.parent / "output" / context.snapshot.run_id
@@ -113,6 +118,7 @@ def package(context: StageContext, _directory: Path) -> dict:
                             "duration": entry["metrics"]["duration"], "verdict": entry["verdict"]})
         manifest = {"run_id": context.snapshot.run_id, "version": 1, "directory": str(target),
                     "versions": entries, "api_cost_usd": media_cost["total_usd"]}
+        manifest["status"] = package_status(manifest)
         write_json(draft / "manifest.json", manifest)
         draft.rename(target)
     return manifest

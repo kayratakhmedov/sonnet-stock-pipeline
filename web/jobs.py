@@ -15,9 +15,10 @@ from pipeline.approval_telegram import save_decision
 from pipeline.automation import revise
 from pipeline.brief_loader import Brief
 from pipeline.cost_tracker import CostTracker
-from pipeline.files import PipelineError, read_json, write_json
+from pipeline.files import EditorialHold, PipelineError, read_json, write_json
 from pipeline.llm.schemas import Script
-from pipeline.production import pipeline_stages
+from pipeline.packager import package_status
+from pipeline.production import STAGES, pipeline_stages
 from pipeline.progress import ProgressLog
 from pipeline.run_store import RunStore
 from pipeline.runner import StageContext, execute
@@ -63,8 +64,12 @@ class Jobs:
                                 message_ru="Сценарий ждёт вашего решения",
                                 message_uz="Ssenariy qaroringizni kutmoqda",
                             )
-                    write_json(path, {**job, "status": final,
+                    manifest = self.manifest(run_id) if final == "done" else None
+                    write_json(path, {**job, "status": package_status(manifest) if manifest else final,
                                       "seconds": round(time.time() - started, 1)})
+                except EditorialHold as exc:
+                    status = "review" if exc.stage == "script_audit" else "blocked"
+                    write_json(path, {**job, "status": status, "issue": str(exc), "issue_uz": exc.message_uz})
                 except Exception as exc:  # noqa: BLE001 - keep the queue running
                     error = str(exc) if isinstance(exc, PipelineError) else type(exc).__name__
                     LOGGER.error("Заказ %s: %s", run_id, error)
@@ -158,13 +163,19 @@ class Jobs:
                     result = audit_stage(context, draft)
                     write_json(draft / "result.json", result)
                     archived = run / "reviews" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
-                    archived.parent.mkdir(exist_ok=True)
-                    current = run / "script_audit"
-                    current.rename(archived)
+                    archived.mkdir(parents=True)
+                    stages = [stage.name for stage in STAGES]
+                    dependents = stages[stages.index("script_audit"):stages.index("render")]
+                    moved = []
                     try:
-                        draft.rename(current)
+                        for name in dependents:
+                            if (directory := run / name).exists():
+                                directory.rename(archived / name)
+                                moved.append(name)
+                        draft.rename(run / "script_audit")
                     except OSError:
-                        archived.rename(current)
+                        for name in reversed(moved):
+                            (archived / name).rename(run / name)
                         raise
         operation = {"kind": "edit_script", "rows": rows, "note": note, "rewrite": rewrite}
         return self.submit(run_id, change, final="review", through="script_audit", operation=operation)
@@ -213,9 +224,15 @@ class Jobs:
             state = read_json(path)
             if state.get("status") in {"queued", "running"} and run_id not in self.active:
                 return {**state, "status": "error", "error": "Работа прервана. Повторите с этого шага"}
+            if state.get("status") == "done" and (manifest := self.manifest(run_id)):
+                return {**state, "status": package_status(manifest)}
             return state
-        if (run / "package").exists():
-            return {"status": "done"}
+        if manifest := self.manifest(run_id):
+            return {"status": package_status(manifest)}
+        progress = run / "progress.json"
+        if progress.is_file() and (event := read_json(progress))["status"] == "needs_human":
+            status = "review" if event["stage"] == "script_audit" else "blocked"
+            return {"status": status, "issue": event["message_ru"], "issue_uz": event["message_uz"]}
         if (run / "script_audit").exists():
             return {"status": "review"}
         return {"status": "queued"}

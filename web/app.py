@@ -35,7 +35,7 @@ TEXT = {
         "log": "Подробный журнал", "download": "Скачать файлы",
         "publish": "Тексты для публикации", "open": "Открыть из истории", "show": "Открыть",
         "assessment": "Оценки сценария и проверка фактов",
-        "mock": "Демо-сценарий и проверенные материалы без вызовов Claude",
+        "mock": "Демо-черновик из тестовых материалов",
     },
     "uz": {
         "brand": "Sonnet Stock Pipeline", "desk": "Matbuot xizmati", "new": "Yangi video",
@@ -52,7 +52,7 @@ TEXT = {
         "log": "Batafsil jurnal", "download": "Fayllarni yuklab olish",
         "publish": "Nashr matnlari", "open": "Tarixdan ochish", "show": "Ochish",
         "assessment": "Ssenariy baholari va faktlar tekshiruvi",
-        "mock": "Sinov ssenariysi va tekshirilgan media, Claude ishlatilmaydi",
+        "mock": "Sinov materiallaridan qoralama",
     },
 }
 OPTION_TEXT = {
@@ -126,9 +126,10 @@ def _result(manifest: dict | None, language: str) -> tuple:
                 lines.append("Claude tekshiruvi bajarilmadi" if language == "uz" else "Редакторский аудит Claude не запускался")
             if issues := metadata["final_audit"].get("issues"):
                 lines.append(" · ".join(issues))
-        for platform, data in metadata["platforms"].items():
-            copy.append(f"{lang.upper()} / {platform}\n{data['title']}\n{data['description']}\n"
-                        + " ".join(data["hashtags"]))
+        if metadata["final_audit"]["verdict"] in {"good", "excellent"}:
+            for platform, data in metadata["platforms"].items():
+                copy.append(f"{lang.upper()} / {platform}\n{data['title']}\n{data['description']}\n"
+                            + " ".join(data["hashtags"]))
     cost = "Jami API" if language == "uz" else "Стоимость API за запуск"
     lines.append(f"v{manifest['version']} · {cost} ${manifest['api_cost_usd']}")
     return (
@@ -167,7 +168,7 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
                     auto = gr.Checkbox(value=True, label=labels["auto"])
                     duration = gr.Slider(30, 120, step=1, value=45, label=labels["duration"], interactive=False)
                 mode = gr.Radio(choices["mode"], value="review", label=labels["mode"])
-                mock = gr.Checkbox(value=jobs.mock_offered, visible=jobs.mock_offered, label=labels["mock"])
+                mock = gr.Checkbox(value=False, visible=jobs.mock_offered, label=labels["mock"])
                 start = gr.Button(labels["start"], variant="primary")
             with gr.Tab(labels["production"], id="production") as progress_tab:
                 progress = gr.HTML()
@@ -262,9 +263,17 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
                 rows, hooks = _display_script(script)
                 facts_path = directory / "script_audit/fact_check.json"
                 audit_value = {"audit": script["audit"], "facts": read_json(facts_path)}
+                for stage in ("editor", "composition"):
+                    report = directory / stage / "result.json"
+                    if report.exists():
+                        result = read_json(report)
+                        audit_value[stage] = ([{key: entry.get(key) for key in
+                                               ("language", "format", "status", "issues", "evidence")}
+                                              for entry in result["versions"]] if stage == "composition"
+                                              else {key: result[key] for key in ("status", "issues")})
                 view = [hooks, rows, audit_value, gr.update(visible=bool(manifest)),
                         *_result(manifest, language)]
-            return (status, transcript, gr.update(visible=job["status"] == "review"),
+            return (status, transcript, gr.update(visible=job["status"] in {"review", "blocked"}),
                     gr.update(visible=job["status"] == "error"), *view, marker, *history_update)
 
         outputs = [progress, log, review_panel, retry, hook, table, audit, output_panel,

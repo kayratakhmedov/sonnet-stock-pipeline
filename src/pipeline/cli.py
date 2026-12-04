@@ -10,7 +10,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .brief_loader import Brief, load_brief
-from .files import PipelineError
+from .files import PipelineError, read_json
+from .packager import package_status
 from .run_store import RunSnapshot, RunStore
 from .runner import execute
 from .settings import Settings, data_home, load_settings, project_root
@@ -107,7 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     LOGGER.info("%s · %s · %ss · $%s · %s", row["brief"], row["status"],
                                 row["seconds"], row["api_cost_usd"], row.get("output", ""))
                 print(json.dumps(rows, ensure_ascii=False))
-                return int(any(row["status"] == "error" for row in rows))
+                return int(any(row["status"] in {"error", "review"} for row in rows))
             result = (revise(store, args.run, args.scene, args.note, label=args.text, label_uz=args.text_uz)
                       if args.command == "revise" else {"decisions": sync_telegram(store.home)})
             print(json.dumps(result, ensure_ascii=False))
@@ -124,7 +125,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
                 report = make_variants(store, settings, brief, lang=args.lang, through=args.through)
                 print(json.dumps(report, ensure_ascii=False))
-                return 0
+                return int(all(row["status"] == "review" for row in report["variants"]))
             snapshot = store.create(brief, settings, lang=args.lang)
 
         LOGGER.info("Запуск %s", snapshot.run_id)
@@ -134,6 +135,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise PipelineError("Для режима демонстрации создайте новый запуск")
         result = execute(store, snapshot, pipeline_stages(args.through))
         total = format(result.cost.total_usd, "f")
+        manifest_path = store.directory(snapshot.run_id) / "package/result.json"
+        manifest = read_json(manifest_path) if "package" in result.completed else None
         LOGGER.info("Стоимость API $%s", total)
         print(json.dumps({
             "run_id": snapshot.run_id,
@@ -142,8 +145,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "completed_steps": result.completed,
             "reused_steps": result.reused,
             "api_cost_usd": total,
-            "output": (str(store.home / "output" / snapshot.run_id / "v1")
-                       if "package" in result.completed else None),
+            "status": package_status(manifest) if manifest else "done",
+            "output": manifest["directory"] if manifest else None,
         }, ensure_ascii=False))
         return 0
     except ValidationError as exc:

@@ -65,6 +65,7 @@ def telegram_stage(context: StageContext, directory: Path) -> dict:
             continue
         package = Path(manifest["directory"]) / key
         metadata = read_json(package / "metadata.json")
+        label = "Черновик · " if entry["verdict"] == "needs_human" else ""
         buttons = {"inline_keyboard": [[
             {"text": "Одобрить", "callback_data": f"a:{context.snapshot.run_id}"},
             {"text": "Переделать", "callback_data": f"r:{context.snapshot.run_id}"},
@@ -74,7 +75,7 @@ def telegram_stage(context: StageContext, directory: Path) -> dict:
             with (package / "video.mp4").open("rb") as video:
                 bot.send("sendVideo", files={"video": video}, data={
                     "chat_id": bot.chat, "caption":
-                    f"{metadata['title']} · QC {metadata['qc']['status']} · {entry['verdict']}",
+                    f"{label}{metadata['title']} · QC {metadata['qc']['status']} · {entry['verdict']}",
                     "reply_markup": json.dumps(buttons),
                 })
         except PipelineError:

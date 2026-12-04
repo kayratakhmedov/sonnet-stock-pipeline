@@ -13,9 +13,9 @@ from tempfile import TemporaryDirectory
 
 from .brief_loader import Brief, load_brief
 from .cost_tracker import CostTracker
-from .files import PipelineError, read_json, write_json
+from .files import EditorialHold, PipelineError, read_json, write_json
 from .footage_stage import audited_script, replacement_footage
-from .packager import description_with_credits, media_credits, package_entry
+from .packager import description_with_credits, media_credits, package_entry, package_status
 from .production import pipeline_stages
 from .qc import check
 from .revisions import apply_revision, install_replacement, render_revision
@@ -26,7 +26,7 @@ from .settings import Settings
 LOGGER = logging.getLogger(__name__)
 
 
-def _rating(manifest: dict) -> tuple[float, int]:
+def _rating(manifest: dict) -> tuple[int, float, int]:
     scores = []
     passed = 0
     for version in manifest["versions"]:
@@ -35,30 +35,36 @@ def _rating(manifest: dict) -> tuple[float, int]:
         if audit:
             scores.extend(item["score"] for item in audit[-1]["scores"])
         passed += report["qc"]["status"] == "pass"
-    return (sum(scores) / len(scores) if scores else 0, passed)
+    return (int(package_status(manifest) == "done"), sum(scores) / len(scores) if scores else 0, passed)
 
 
 def _variant_result(store: RunStore, run_id: str) -> dict:
     package = store.directory(run_id) / "package/result.json"
     if package.exists():
         manifest = read_json(package)
-        return {"run_id": run_id, "rating": _rating(manifest), "manifest": manifest["directory"]}
-    return {"run_id": run_id, "rating": (0, 0)}
+        return {"run_id": run_id, "rating": _rating(manifest), "manifest": manifest["directory"],
+                "status": package_status(manifest)}
+    return {"run_id": run_id, "rating": (0, 0, 0), "status": "incomplete"}
 
 
 def make_variants(store: RunStore, settings: Settings, brief: Brief, *, lang=None, through=None) -> dict:
     rows = []
     for index in range(brief.variants):
         snapshot = store.create(brief, settings, lang=lang, variant=index + 1)
-        execute(store, snapshot, pipeline_stages(through))
-        rows.append(_variant_result(store, snapshot.run_id))
+        try:
+            execute(store, snapshot, pipeline_stages(through))
+        except EditorialHold as exc:
+            rows.append({"run_id": snapshot.run_id, "rating": (0, 0, 0),
+                         "status": "review", "issue": str(exc)})
+        else:
+            rows.append(_variant_result(store, snapshot.run_id))
     return _record_selection(store, rows)
 
 
 def _record_selection(store: RunStore, rows: list[dict]) -> dict:
-    selected = max(rows, key=lambda row: row["rating"])
+    selected = max(rows, key=lambda row: (row["status"] != "review", row["rating"]))
     report = {"selected": selected["run_id"], "variants": rows,
-              "reason": "Итоговый аудит, затем число версий с пройденным QC"}
+              "reason": "Допуск по итоговому аудиту, оценка и технический контроль"}
     destination = store.directory(selected["run_id"]) / "variants.json"
     write_json(destination, report)
     return report
@@ -95,7 +101,14 @@ def batch(queue: Path, store: RunStore, settings: Settings, *, lang=None, throug
                         saved.append(snapshot.run_id)
                         write_json(state_path, state)
                     row["run_id"] = snapshot.run_id
-                    result = execute(store, snapshot, pipeline_stages(through))
+                    try:
+                        result = execute(store, snapshot, pipeline_stages(through))
+                    except EditorialHold as exc:
+                        reused = False
+                        cost += Decimal(read_json(store.directory(snapshot.run_id) / "cost.json")["total_usd"])
+                        variants.append({"run_id": snapshot.run_id, "rating": (0, 0, 0),
+                                         "status": "review", "issue": str(exc)})
+                        continue
                     reused &= len(result.completed) == len(result.reused)
                     cost += result.cost.total_usd
                     variants.append(_variant_result(store, snapshot.run_id))
@@ -104,8 +117,13 @@ def batch(queue: Path, store: RunStore, settings: Settings, *, lang=None, throug
                            api_cost_usd=format(cost, "f"))
                 if len(variants) > 1:
                     row["variants"] = saved
-                if (package := store.directory(selected) / "package/result.json").exists():
-                    row["output"] = read_json(package)["directory"]
+                chosen = next(v for v in variants if v["run_id"] == selected)
+                if chosen["status"] == "review":
+                    row.update(status="review", issue=chosen["issue"])
+                elif chosen.get("manifest"):
+                    row["output"] = chosen["manifest"]
+                    if chosen["status"] == "draft":
+                        row["status"] = "draft"
             except (PipelineError, ValueError, OSError) as exc:
                 row["error"] = str(exc) if isinstance(exc, PipelineError) else type(exc).__name__
                 LOGGER.error("%s: %s", path.name, row["error"])
@@ -189,6 +207,7 @@ def revise(
                 write_json(draft / key / "final_audit.json", report["final_audit"])
             result = {**previous, "version": version, "directory": str(current),
                       "api_cost_usd": format(cost.report().total_usd, "f")}
+            result["status"] = package_status(result)
             write_json(draft / "manifest.json", result)
             draft.rename(current)
         return result
