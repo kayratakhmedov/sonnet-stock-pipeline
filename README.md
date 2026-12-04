@@ -40,8 +40,8 @@ pipeline telegram-sync
 ## Бесплатная озвучка Azure Speech
 
 1. В Azure Portal создайте ресурс **Speech**. Выберите подписку, группу ресурсов, регион и тариф **Free F0**. F0 включает до 500 000 символов нейронной озвучки в месяц. [Создание ресурса](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/get-started-text-to-speech) · [Тарифы Microsoft](https://azure.microsoft.com/en-us/pricing/details/speech/)
-2. В разделе **Keys and Endpoint** скопируйте **KEY 1** в секрет `AZURE_SPEECH_KEY`. Код региона ресурса, например `westeurope`, сохраните как `AZURE_SPEECH_REGION`. Задайте оба значения в секретах среды запуска или в локальном игнорируемом `.env`. Для запусков GitHub Actions задайте их в Actions Secrets.
-3. В Docker SDK уже установлен. Для локального запуска установите `python -m pip install -e '.[azure]'`. Команда `make smoke-voices PROVIDER=azure` проверяет реальные русскую и узбекскую озвучки и наличие пословных меток. При наличии двух настроек новые запуски автоматически пробуют Azure первым.
+2. В разделе **Keys and Endpoint** скопируйте **KEY 1** в секрет `AZURE_SPEECH_KEY`. Код региона ресурса, например `westeurope`, сохраните как `AZURE_SPEECH_REGION`. Задайте оба значения в секретах среды запуска или в локальном игнорируемом `.env`. В GitHub Actions ключ задаётся в Secrets, регион можно задать в Secrets или Variables. Настройки GitHub Actions доступны только его раннерам. Для отдельного облачного рендера задайте настройки также в облачной среде рендера.
+3. В Docker SDK уже установлен. Для локального запуска установите `python -m pip install -e '.[azure]'`. Команда `make smoke-voices PROVIDER=azure` проверяет русскую и узбекскую озвучки и наличие пословных меток. В GitHub Actions ту же проверку запускает **Environment smoke checks** с параметром `voice_provider=azure`. При наличии двух настроек новые запуски автоматически пробуют Azure первым. Чтобы требовать именно Azure для отдельного запуска, передайте `--config` с `tts.provider: azure` и `tts.fallback_chain: []`.
 
 ## Источники, качество и лицензии
 

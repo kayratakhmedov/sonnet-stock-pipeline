@@ -5,12 +5,19 @@ on:
     branches: [dev]
   pull_request:
   workflow_dispatch:
+    inputs:
+      voice_provider:
+        description: Voice provider to check
+        type: choice
+        options: [all, azure, edge, gemini, mms]
+        default: all
 
 permissions:
   contents: read
 
 jobs:
   cloud-render:
+    if: github.event_name != 'workflow_dispatch' || inputs.voice_provider == 'all'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -37,10 +44,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [edge, gemini, mms]
+        provider: ${{ inputs.voice_provider == 'all' && fromJSON('["azure","edge","gemini","mms"]') || fromJSON(format('["{0}"]', inputs.voice_provider)) }}
     env:
       VOICE_PROVIDER: ${{ matrix.provider }}
     steps:
+      - name: Check Azure Speech configuration
+        if: matrix.provider == 'azure'
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION || vars.AZURE_SPEECH_REGION }}
+        run: |
+          for setting in AZURE_SPEECH_KEY AZURE_SPEECH_REGION; do
+            if [[ -z "${!setting}" ]]; then
+              echo "::error::Missing $setting in GitHub Actions"
+              missing=1
+            fi
+          done
+          exit "${missing:-0}"
       - uses: actions/checkout@v4
       - name: Build shared image
         run: |
@@ -50,16 +70,19 @@ jobs:
       - name: Check Uzbek and Russian speech
         env:
           GEMINI_API_KEY: ${{ matrix.provider == 'gemini' && secrets.GEMINI_API_KEY || '' }}
+          AZURE_SPEECH_KEY: ${{ matrix.provider == 'azure' && secrets.AZURE_SPEECH_KEY || '' }}
+          AZURE_SPEECH_REGION: ${{ matrix.provider == 'azure' && (secrets.AZURE_SPEECH_REGION || vars.AZURE_SPEECH_REGION) || '' }}
         run: |
           mkdir -p voice-output
-          container=$(docker create --env GEMINI_API_KEY sonnet-stage0 make smoke-voices \
+          container=$(docker create --env GEMINI_API_KEY --env AZURE_SPEECH_KEY --env AZURE_SPEECH_REGION \
+            sonnet-stage0 make smoke-voices \
             "PROVIDER=$VOICE_PROVIDER" SMOKE_DIR=/data/checks)
           trap 'docker rm -f "$container" >/dev/null' EXIT
           result=0
           docker start --attach "$container" || result=$?
           docker cp "$container:/data/checks/voices/." voice-output/
           exit "$result"
-      - if: always()
+      - if: ${{ !cancelled() && hashFiles('voice-output/*') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: voice-smoke-${{ matrix.provider }}
