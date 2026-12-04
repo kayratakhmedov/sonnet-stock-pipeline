@@ -58,7 +58,8 @@ def _synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
         cancellation = result.cancellation_details
         category = cancellation.error_code.name if cancellation else result.reason.name
         raise PipelineError(f"Azure Speech отклонил запрос ({category})")
-    if not words:
+    # MAI voices return audio without Speech SDK word boundary events.
+    if not words and ":MAI-Voice-" not in voice:
         raise PipelineError("Azure Speech не вернул пословные метки")
     with wave.open(BytesIO(result.audio_data), "rb") as audio:
         if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, 24000):
