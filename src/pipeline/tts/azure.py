@@ -35,7 +35,7 @@ def _ssml(text: str, voice: str, rate: str, *, pitch: str | None = None,
         spoken = f'<mstts:express-as style={quoteattr(style)}{degree_attribute}>{spoken}</mstts:express-as>'
     return (
         '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
-        'xmlns:mstts="https://www.w3.org/2001/mstts" '
+        'xmlns:mstts="http://www.w3.org/2001/mstts" '
         f'xml:lang={quoteattr(locale)}><voice name={quoteattr(voice)}>{spoken}</voice></speak>'
     )
 
