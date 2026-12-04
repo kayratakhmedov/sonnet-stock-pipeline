@@ -155,3 +155,16 @@ class VisualReview(Payload):
     scores: list[Criterion]
     revisions: list[Revision]
     scenes: list[SceneReview] = Field(default_factory=list)
+
+
+class FrameReview(Payload):
+    frame: int = Field(ge=0)
+    outcome: Literal["pass", "revise"]
+    observation: Text
+    defects: list[Literal["unsafe_text", "text_overlap", "poor_crop", "generic_template",
+                          "distracting_branding", "wrong_context", "irrelevant_image"]]
+    correction: str = ""
+
+
+class CompositionReview(Payload):
+    frames: list[FrameReview]

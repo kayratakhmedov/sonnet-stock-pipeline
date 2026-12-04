@@ -41,7 +41,7 @@ def render_video(props: Path, public: Path, output: Path, *, frame_range: tuple[
         raise PipelineError(f"Ошибка Remotion: {message[-1700:] or type(exc).__name__}") from exc
 
 
-def render_all(context: StageContext, directory: Path) -> dict:
+def prepare_timelines(context: StageContext, directory: Path) -> list[dict]:
     formats = context.snapshot.settings.pipeline.output.get("formats", ["9x16"])
     if not formats or any(aspect not in FORMATS for aspect in formats):
         raise PipelineError("Допустимые форматы: 9x16, 16x9, 1x1")
@@ -50,7 +50,6 @@ def render_all(context: StageContext, directory: Path) -> dict:
     entries = []
     pairs = [(voice, aspect) for voice in context.results["music"]["versions"]
              for aspect in dict.fromkeys(formats)]
-    start = time.monotonic()
     for voice, aspect in pairs:
         stem = f"{voice['language']}-{aspect}"
         props = directory / f"{stem}.json"
@@ -59,6 +58,17 @@ def render_all(context: StageContext, directory: Path) -> dict:
         write_json(props, timeline)
         entries.append({"language": voice["language"], "format": aspect, "timeline": props.name,
                         "file": output.name})
+    return entries
+
+
+def render_all(context: StageContext, directory: Path) -> dict:
+    prepared = context.run_dir / "composition"
+    entries = context.results["composition"]["versions"]
+    public = directory / "media"
+    copy_render_assets(prepared, directory)
+    for entry in entries:
+        shutil.copyfile(prepared / entry["timeline"], directory / entry["timeline"])
+    start = time.monotonic()
 
     def render_entry(entry: dict) -> None:
         LOGGER.info("Монтаж %s · %s", entry["language"].upper(), entry["format"])

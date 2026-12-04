@@ -2,6 +2,7 @@
 
 import json
 import os
+from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
@@ -11,6 +12,19 @@ import yaml
 
 class PipelineError(Exception):
     """A failure that can be shown to the operator without a traceback."""
+
+
+class EditorialHold(PipelineError):
+    """Production is paused at a completed editorial check."""
+
+    def __init__(self, stage: str, message: str, message_uz: str) -> None:
+        super().__init__(message)
+        self.stage = stage
+        self.message_uz = message_uz
+
+
+def json_digest(data: Any) -> str:
+    return sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
 def read_yaml(path: Path) -> dict[str, Any]:

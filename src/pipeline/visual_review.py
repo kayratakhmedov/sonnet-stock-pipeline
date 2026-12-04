@@ -2,7 +2,17 @@
 
 from collections import defaultdict
 
-from .llm.schemas import VisualReview
+from .llm.schemas import Criterion, VisualReview
+
+
+def score_issues(scores: list[Criterion], rubric: dict) -> list[str]:
+    if not scores or sorted(score.criterion for score in scores) != sorted(rubric["criteria"]):
+        return ["Нужна одна оценка для каждого критерия"]
+    issues = [f"{score.criterion} · {score.reason}" for score in scores
+              if score.score < rubric["minimum_score"]]
+    if not issues and sum(score.score for score in scores) / len(scores) < rubric["minimum_mean"]:
+        issues.append("Средняя оценка ниже редакторского порога")
+    return issues
 
 
 def media_coverage(timeline: dict) -> dict:

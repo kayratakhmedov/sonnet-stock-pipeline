@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from .cost_tracker import CostReport, CostTracker
-from .files import PipelineError, read_json, write_json
+from .files import EditorialHold, PipelineError, read_json, write_json
 from .progress import ProgressLog, Status
 from .run_store import RunSnapshot, RunStore
 
@@ -35,6 +35,7 @@ class Stage:
     title_ru: str
     title_uz: str
     execute: Callable[[StageContext, Path], StageResult]
+    require: Callable[[StageContext], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,16 @@ def execute(
             checkpoint = directory / stage.name
             start_percent = index * 100 // len(stages)
             end_percent = (index + 1) * 100 // len(stages)
+            try:
+                if stage.require:
+                    stage.require(context)
+            except EditorialHold as hold:
+                progress.emit(
+                    stage=hold.stage, substep="review", status="needs_human",
+                    percent=100, overall_percent=start_percent,
+                    message_ru=str(hold), message_uz=hold.message_uz,
+                )
+                raise
             if checkpoint.is_dir():
                 result = read_json(checkpoint / "result.json")
                 if not isinstance(result, dict):

@@ -5,14 +5,14 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from .files import PipelineError, read_yaml, write_json
+from .files import EditorialHold, PipelineError, json_digest, read_yaml, write_json
 from .footage_stage import audited_script, replacement_footage
 from .llm.client import Claude
 from .llm.schemas import VisualReview
 from .media import duration, ffmpeg
 from .runner import Stage, StageContext
 from .settings import project_root
-from .visual_review import visual_review_issues
+from .visual_review import score_issues, visual_review_issues
 
 
 def _card(scenes: list[dict], file: Path) -> None:
@@ -82,14 +82,13 @@ def review_storyboard(context: StageContext, directory: Path) -> dict:
         issues.extend(f"Сцена {row['scene']}: отсутствует запланированный материал ({row.get('reason')})"
                       for row, scene in zip(scenes, script.versions[0].scenes, strict=True)
                       if scene.visual_mode == "footage" and not row["items"])
-        scores = [item.score for item in review.scores]
-        if (not issues and len(scores) == len(rubric["criteria"])
-            and {item.criterion for item in review.scores} == set(rubric["criteria"])
-            and min(scores) >= rubric["minimum_score"] and sum(scores) / len(scores) >= rubric["minimum_mean"]):
+        issues.extend(score_issues(review.scores, rubric))
+        if not issues:
             status = "pass"
             break
-        changes = [item for item in review.scenes if item.outcome == "visual_mismatch"
-                   and 1 <= item.scene <= len(scenes)]
+        changes = [item for item in review.scenes if item.outcome in {"visual_mismatch", "weak"}
+                   and 1 <= item.scene <= len(scenes)
+                   and script.versions[0].scenes[item.scene - 1].visual_mode == "footage"]
         if not changes:
             break
         changed = False
@@ -113,8 +112,28 @@ def review_storyboard(context: StageContext, directory: Path) -> dict:
     final_sheet = directory / "storyboard-rejected.jpg"
     shutil.copyfile(final_sheet if final_sheet.exists() else sheet, directory / "storyboard.jpg")
     result = {"status": status, "issues": issues, "history": history, "scenes": scenes}
+    result["script_digest"] = json_digest(script.model_dump(mode="json"))
     write_json(directory / "editor_report.json", result)
     return result
+
+
+def require_storyboard_review(context: StageContext) -> None:
+    if context.snapshot.settings.pipeline.llm.provider == "mock":
+        return
+    result = context.results["editor"]
+    script = audited_script(context)
+    if (result.get("status") == "pass" and result.get("history")
+            and result.get("script_digest") == json_digest(script.model_dump(mode="json"))):
+        rubric = read_yaml(project_root() / "config/editor_rubric.yaml")
+        review = VisualReview.model_validate(result["history"][-1])
+        if not (visual_review_issues(review, len(script.versions[0].scenes))
+                or score_issues(review.scores, rubric)):
+            return
+    issues = " · ".join(result.get("issues", [])[:2])
+    raise EditorialHold(
+        "editor", f"Раскадровка требует правки перед озвучкой. {issues}".strip(),
+        "Ovoz yozishdan oldin kadrlar rejasini tahrirlash kerak.",
+    )
 
 
 EDITOR_STAGE = Stage("editor", "Проверка раскадровки", "Kadrlar rejasini tekshirish", review_storyboard)
