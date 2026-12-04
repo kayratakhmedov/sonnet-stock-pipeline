@@ -16,27 +16,28 @@ from .revisions import apply_revision, render_revision
 from .runner import Stage, StageContext
 
 LOUDNESS = re.compile(r"\bI:\s*(-?\d+(?:\.\d+)?)\s+LUFS")
+TRUE_PEAK = re.compile(r"\bPeak:\s*(-?\d+(?:\.\d+)?)\s+dBFS")
 BLACK = re.compile(r"black_start:([\d.]+)\s+black_end:([\d.]+)\s+black_duration:([\d.]+)")
 
 
 def evidence(file: Path, timeline: dict, directory: Path, tag: str) -> list[Path]:
     total = timeline["frames"] / 30
     mids = [(scene["from"] + scene["to"]) / 60 for scene in timeline["scenes"]]
-    picks = [mids[round(i * (len(mids) - 1) / 4)] for i in range(5)] if mids else []
-    points = sorted({.40, 1.25, 2.25, *picks[:4], total - 1.2})
-    panel = Image.new("RGB", (1080, 590), "#0b203a")
+    points = sorted({.40, 1.25, *mids, total - 1.2})
+    cell_width, cell_height = 204, 300
+    panel = Image.new("RGB", (5 * cell_width, ((len(points) + 4) // 5) * cell_height), "#0b203a")
     from PIL import ImageDraw
     draw = ImageDraw.Draw(panel)
-    for index, seconds in enumerate(points[:8]):
+    for index, seconds in enumerate(points):
         frame = directory / f"{tag}-{index}.jpg"
         ffmpeg("-loglevel", "error", "-ss", f"{seconds:.3f}", "-i", str(file),
-               "-frames:v", "1", "-vf", "scale=256:270:force_original_aspect_ratio=decrease",
+               "-frames:v", "1", "-vf", "scale=196:280:force_original_aspect_ratio=decrease",
                str(frame))
         with Image.open(frame) as image:
-            x = index % 4 * 270
-            y = index // 4 * 295
-            panel.paste(image.convert("RGB"), (x + (270 - image.width) // 2, y))
-            draw.text((x + 92, y + 271), f"{seconds:.2f} s", fill="white")
+            x = index % 5 * cell_width
+            y = index // 5 * cell_height
+            panel.paste(image.convert("RGB"), (x + (cell_width - image.width) // 2, y))
+            draw.text((x + 69, y + 281), f"{seconds:.2f} s", fill="white")
     result = directory / f"{tag}-contact.jpg"
     panel.save(result, quality=87)
     return [result]
@@ -54,14 +55,19 @@ def check(file: Path, timeline: dict, target: int, alignment: str) -> dict:
         errors.append("dimensions")
     if Fraction(video["avg_frame_rate"]) != 30 or video["codec_name"] != "h264":
         errors.append("video_codec_or_fps")
+    peak = None
     if not any(s["codec_type"] == "audio" for s in info["streams"]):
         errors.append("audio_missing")
         loudness = None
     else:
-        log = ffmpeg("-nostats", "-i", str(file), "-vn", "-af", "ebur128=framelog=verbose",
+        log = ffmpeg("-nostats", "-i", str(file), "-vn", "-af", "ebur128=framelog=verbose:peak=true",
                      "-f", "null", "-").stderr
         values = LOUDNESS.findall(log)
         loudness = float(values[-1]) if values else None
+        peaks = TRUE_PEAK.findall(log)
+        peak = float(peaks[-1]) if peaks else None
+        if peak is not None and peak >= 0:
+            errors.append("audio_clipping")
         if loudness is None or abs(loudness + 14) > 1.35:
             warnings.append("loudness")
     black_log = ffmpeg("-nostats", "-i", str(file), "-an", "-vf",
@@ -72,16 +78,24 @@ def check(file: Path, timeline: dict, target: int, alignment: str) -> dict:
     if not timeline.get("badge"):
         errors.append("ai_badge_missing")
     words = timeline["words"]
-    if (not words or any(not 0 <= w["start"] <= w["end"] <= total + .05 for w in words)
+    caption_limit = timeline.get("endAt", round(total * 30)) / 30
+    if (not words or any(not 0 <= w["start"] <= w["end"] <= caption_limit + .001 for w in words)
         or any(left["start"] > right["start"] for left, right in pairwise(words))):
         errors.append("captions_timing")
+    if "captionPages" in timeline and [word for page in timeline["captionPages"]
+                                       for word in page["words"]] != words:
+        errors.append("captions_missing_words")
+    pause = round(caption_limit - words[-1]["end"], 3) if words else None
+    if pause is not None and pause > 2:
+        warnings.append("pause_before_end_card")
     if alignment == "estimated":
         warnings.append("captions_estimated")
     return {
         "status": "fail" if errors else "warn" if warnings else "pass", "errors": errors,
         "warnings": warnings, "duration": round(total, 3), "width": video["width"],
         "height": video["height"], "fps": str(Fraction(video["avg_frame_rate"])),
-        "lufs": loudness, "black_segments": black, "ai_badge": bool(timeline.get("badge")),
+        "lufs": loudness, "true_peak_dbtp": peak, "pause_before_end_card_sec": pause,
+        "black_segments": black, "ai_badge": bool(timeline.get("badge")),
         "alignment": alignment,
         "shot_lengths": [round((s["to"] - s["from"]) / 30, 2)
                          for scene in timeline["scenes"] for s in scene["shots"]],

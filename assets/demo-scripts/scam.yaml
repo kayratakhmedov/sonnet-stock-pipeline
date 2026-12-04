@@ -8,28 +8,28 @@ visuals:
   - person checking an official website on phone
   - simple clean desk and mobile phone
 ru:
-  hooks: [Звонящий просит код, Как проверить звонок из банка, Код из сообщения останется вашим]
-  cta: Завершите разговор и проверьте звонок по официальному номеру.
+  hooks: ["По телефону просят код?", "Как проверить звонок из банка", "Кому можно говорить код?"]
+  cta: Перезвоните в банк сами.
   description: Учебная ситуация о телефонном мошенничестве. Код в примере условный.
   hashtags: ["#ЦифроваяБезопасность", "#Демо"]
   scenes:
-    - ["Кто-то звонит и представляется сотрудником банка. Прежде чем отвечать на вопросы, сделайте паузу.", "Сделайте паузу"]
-    - ["Если собеседник просит код из сообщения, не сообщайте его. Код подтверждения должен остаться у вас.", "Не сообщайте код"]
-    - ["В нашем учебном примере код — 0000. Это условное значение для демонстрации.", "Условный пример"]
+    - ["Кто-то звонит и представляется сотрудником банка. Даже если звонок звучит убедительно, сделайте паузу.", "Сделайте паузу"]
+    - ["Вам предлагают подтвердить операцию кодом из сообщения? Не диктуйте код, даже если звонящий торопит.", "Не сообщайте код"]
+    - ["Представьте, что в сообщении стоит код 0000. Это вымышленный пример, а настоящий код вы никому не диктуете.", "Условный пример"]
     - ["Не переходите по ссылкам из сообщений, которые прислал звонящий. Завершите разговор и спокойно проверьте информацию.", "Завершите разговор"]
-    - ["Найдите контакт банка самостоятельно. Проверьте номер на официальном сайте, в приложении или на обратной стороне карты.", "Найдите номер самостоятельно"]
+    - ["Где взять номер банка? Откройте его официальное приложение или сайт либо посмотрите номер на карте.", "Найдите номер самостоятельно"]
     - ["Позвоните по найденному официальному номеру. Опишите ситуацию и спросите, действительно ли банк пытался с вами связаться.", "Проверьте информацию"]
     - ["Запомните последовательность: сохраните код при себе, завершите разговор и позвоните по официальному контакту.", "Три простых действия"]
 uz:
-  hooks: [Qoʻngʻiroq qilgan odam kod soʻrayapti, Bank qoʻngʻirogʻini qanday tekshirasiz, Tasdiqlash kodini oʻzingizda saqlang]
-  cta: Suhbatni tugating va rasmiy raqam orqali tekshiring.
+  hooks: ["Telefonda kod soʻrashdimi?", "Bank qoʻngʻirogʻini qanday tekshirasiz", "Tasdiqlash kodini oʻzingizda saqlang"]
+  cta: Bankka oʻzingiz qoʻngʻiroq qiling.
   description: Telefon firibgarligi haqidagi oʻquv vaziyati. Misoldagi kod shartli.
   hashtags: ["#RaqamliXavfsizlik", "#Namoyish"]
   scenes:
-    - ["Kimdir qoʻngʻiroq qilib, oʻzini bank xodimi deb tanishtirdi. Savollarga javob berishdan oldin bir oz toʻxtang.", "Bir oz toʻxtang"]
-    - ["Suhbatdosh xabardagi kodni soʻrasa, uni aytmang. Tasdiqlash kodi oʻzingizda qolishi kerak.", "Kodni aytmang"]
-    - ["Oʻquv misolimizda kod 0000 deb olingan. Bu namoyish uchun shartli qiymat.", "Shartli misol"]
+    - ["Kimdir qoʻngʻiroq qilib, oʻzini bank xodimi deb tanishtirdi. Gaplari ishonarli tuyulsa ham, javob berishga shoshilmang.", "Bir oz toʻxtang"]
+    - ["Amalni tasdiqlash uchun xabardagi kodni soʻrashdimi? Sizni shoshiltirishsa ham, kodni aytmang.", "Kodni aytmang"]
+    - ["Xabarda 0000 kodi kelganini tasavvur qiling. Bu shartli misol, haqiqiy kodni esa hech kimga aytmang.", "Shartli misol"]
     - ["Qoʻngʻiroq qilgan odam yuborgan xabarlardagi havolalarni ochmang. Suhbatni tugating va maʼlumotni xotirjam tekshiring.", "Suhbatni tugating"]
-    - ["Bankning aloqa raqamini mustaqil toping. Rasmiy sayt, ilova yoki kartaning orqa tomonidagi raqamni tekshiring.", "Raqamni mustaqil toping"]
+    - ["Bank raqamini qayerdan topasiz? Rasmiy ilovani yoki saytni oching yoxud kartangizdagi raqamga qarang.", "Raqamni mustaqil toping"]
     - ["Topgan rasmiy raqamingizga qoʻngʻiroq qiling. Vaziyatni tushuntiring va bank sizga qoʻngʻiroq qilganmi, deb soʻrang.", "Maʼlumotni tekshiring"]
     - ["Ketma-ketlikni yodda tuting: kodni oʻzingizda saqlang, suhbatni tugating va rasmiy raqamga qoʻngʻiroq qiling.", "Uchta oddiy harakat"]

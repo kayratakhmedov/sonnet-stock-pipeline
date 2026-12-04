@@ -46,7 +46,7 @@ class Claude:
         if len(prompt) > 120_000:
             raise PipelineError("Запрос Claude превышает лимит текстового блока")
         params = {
-            "model": model, "max_tokens": 8192,
+            "model": model, "max_tokens": 16384 if role == "fact_guard" else 8192,
             "system": [{"type": "text", "text": instruction,
                         "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": "user", "content": blocks}],

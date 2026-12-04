@@ -2,10 +2,10 @@
 
 import shutil
 from datetime import UTC, datetime
-from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .captions import caption_pages
 from .files import PipelineError, read_json, write_json
 from .footage_stage import audited_script
 from .media import ffmpeg
@@ -20,13 +20,11 @@ def _timestamp(seconds: float) -> str:
     return f"{hours:02}:{minutes:02}:{whole:02},{milli:03}"
 
 
-def srt(words: list[dict]) -> str:
+def srt(words: list[dict], pages: list[dict] | None = None) -> str:
     cues = []
-    cursor = iter(words)
-    while group := list(islice(cursor, 6)):
-        text = " ".join(word["text"] for word in group)
-        start = group[0]["start"]
-        end = max(start + .085, group[-1]["end"])
+    for page in caption_pages(words) if pages is None else pages:
+        text = " ".join(word["text"] for word in page["words"])
+        start, end = page["start"], page["end"]
         cues.append(f"{len(cues) + 1}\n{_timestamp(start)} --> {_timestamp(end)}\n{text}\n")
     return "\n".join(cues)
 
@@ -36,12 +34,29 @@ def package_entry(
 ) -> None:
     output.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(file, output / "video.mp4")
-    (output / "subtitles.srt").write_text(srt(timeline["words"]), encoding="utf-8")
+    (output / "subtitles.srt").write_text(
+        srt(timeline["words"], timeline.get("captionPages")), encoding="utf-8",
+    )
     ffmpeg("-loglevel", "error", "-ss", "1.35", "-i", str(file), "-frames:v", "1",
            "-q:v", "2", str(output / "cover.jpg"))
     write_json(output / "metadata.json", metadata)
     if checks is not None:
         write_json(output / "qc_report.json", checks)
+
+
+def media_credits(timeline: dict, music: dict) -> list[dict]:
+    used = {(shot["credit"]["provider"], shot["credit"]["id"]): shot["credit"]
+            for scene in timeline["scenes"] for shot in scene["shots"]
+            if shot.get("asset") and shot.get("credit")}
+    return [*used.values(), music]
+
+
+def description_with_credits(body: str, badge: str, credits: list[dict]) -> str:
+    reference = "\n".join(
+        f"{credit.get('author') or credit.get('provider')}: {credit.get('page') or credit.get('license_url')}"
+        for credit in credits
+    )
+    return f"{body}\n\n{badge}\n{reference}"
 
 
 def package(context: StageContext, _directory: Path) -> dict:
@@ -65,16 +80,10 @@ def package(context: StageContext, _directory: Path) -> dict:
             key = lang if aspect == "9x16" else f"{lang}-{aspect}"
             version = next(version for version in script.versions if version.language == lang)
             timeline = read_json(stage / entry["timeline"])
-            used = {
-                (shot["credit"]["provider"], shot["credit"]["id"]): shot["credit"]
-                for scene in timeline["scenes"] for shot in scene["shots"] if shot.get("credit")
-            }
-            credits = [*used.values(), context.results["music"]["credit"]]
-            reference = "\n".join(
-                f"{credit.get('author') or credit.get('provider')}: {credit.get('page') or credit.get('license_url')}"
-                for credit in credits
-            )
-            description = f"{version.description}\n\n{timeline['badge']}\n{reference}"
+            credits = media_credits(timeline, context.results["music"]["credit"])
+            source = context.results["script"].get("brief", context.results["brief"]).get("source_url")
+            body = f"{version.description}\n{source}" if source else version.description
+            description = description_with_credits(body, timeline["badge"], credits)
             metadata = {
                 "id": context.snapshot.run_id, "language": lang, "format": aspect,
                 "title": version.title, "description": description, "hashtags": version.hashtags,

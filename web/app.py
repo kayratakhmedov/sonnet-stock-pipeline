@@ -30,7 +30,8 @@ TEXT = {
         "render": "Сделать ролик", "rewrite": "Переписать сценарий",
         "check": "Проверить правки", "retry": "Повторить с этого шага", "note": "Комментарий",
         "approve": "Одобрить", "revise": "Переделать сцену", "remake": "Переделать целиком",
-        "scene": "Номер сцены", "edit_label": "Новый экранный текст, до пяти слов",
+        "scene": "Номер сцены", "edit_label": "Новый текст RU, до пяти слов",
+        "edit_label_uz": "Новый текст UZ, до пяти слов",
         "log": "Подробный журнал", "download": "Скачать файлы",
         "publish": "Тексты для публикации", "open": "Открыть из истории", "show": "Открыть",
         "assessment": "Оценки сценария и проверка фактов",
@@ -46,7 +47,8 @@ TEXT = {
         "render": "Videoni yaratish", "rewrite": "Ssenariyni qayta yozish",
         "check": "Tahrirlarni tekshirish", "retry": "Shu bosqichni takrorlash", "note": "Izoh",
         "approve": "Tasdiqlash", "revise": "Sahnani qayta ishlash", "remake": "Qayta yaratish",
-        "scene": "Sahna raqami", "edit_label": "Yangi ekran matni, besh soʻzgacha",
+        "scene": "Sahna raqami", "edit_label": "Yangi ruscha matn, besh soʻzgacha",
+        "edit_label_uz": "Yangi oʻzbekcha matn, besh soʻzgacha",
         "log": "Batafsil jurnal", "download": "Fayllarni yuklab olish",
         "publish": "Nashr matnlari", "open": "Tarixdan ochish", "show": "Ochish",
         "assessment": "Ssenariy baholari va faktlar tekshiruvi",
@@ -196,6 +198,7 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
                     scene = gr.Number(value=1, precision=0, minimum=1, maximum=16, label=labels["scene"])
                     edit_note = gr.Textbox(label=labels["note"])
                     edit_label = gr.Textbox(label=labels["edit_label"])
+                    edit_label_uz = gr.Textbox(label=labels["edit_label_uz"])
                     with gr.Row():
                         approve = gr.Button(labels["approve"], variant="primary")
                         revise = gr.Button(labels["revise"])
@@ -275,7 +278,7 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
                            [run, table, note], run, queue=False)
         rewrite.click(lambda rid, rows, note: review_job(rid, rows, note, True),
                       [run, table, note], run, queue=False)
-        revise.click(_guard(jobs.revision), [run, scene, edit_note, edit_label], run, queue=False)
+        revise.click(_guard(jobs.revision), [run, scene, edit_note, edit_label, edit_label_uz], run, queue=False)
         approve.click(_guard(jobs.approve), run, run, queue=False).then(
             lambda lang: gr.Info("Tasdiqlandi" if lang == "uz" else "Ролик одобрен"), language, None,
             queue=False,
@@ -286,6 +289,7 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
             "agency": agency, "task": task, "facts": facts, "url": url, "languages": languages,
             "voice": voice, "category": category, "auto": auto, "duration": duration, "mode": mode,
             "mock": mock, "open": history, "scene": scene, "note": note, "edit_label": edit_label,
+            "edit_label_uz": edit_label_uz,
             "download": downloads, "publish": publish,
             "new": new_tab, "production": progress_tab, "result": result_tab, "script": review_panel,
             "history": history_tab, "assessment": assessment, "log": log_accordion,

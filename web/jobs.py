@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
+from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
@@ -35,18 +36,23 @@ class Jobs:
         self._lock = Lock()
         self.active: dict[str, Future] = {}
 
-    def submit(self, run_id: str, action, *, final: str, through: str | None = None) -> str:
+    def submit(
+        self, run_id: str, action, *, final: str, through: str | None = None,
+        operation: dict | None = None,
+    ) -> str:
         directory = self.store.directory(run_id)
         path = directory / "web-job.json"
         with self._lock:
             current = self.active.get(run_id)
             if current and not current.done():
                 raise PipelineError("Этот запуск уже выполняется")
-            write_json(path, {"status": "queued", "submitted": time.time(), "through": through})
+            job = {"submitted": time.time(), "through": through, "operation": operation}
+            write_json(path, {**job, "status": "queued"})
 
             def work():
                 started = time.time()
-                write_json(path, {"status": "running", "started": started, "through": through})
+                job["started"] = started
+                write_json(path, {**job, "status": "running"})
                 try:
                     action()
                     if final == "review":
@@ -57,13 +63,12 @@ class Jobs:
                                 message_ru="Сценарий ждёт вашего решения",
                                 message_uz="Ssenariy qaroringizni kutmoqda",
                             )
-                    write_json(path, {"status": final, "started": started, "through": through,
+                    write_json(path, {**job, "status": final,
                                       "seconds": round(time.time() - started, 1)})
                 except Exception as exc:  # noqa: BLE001 - keep the queue running
                     error = str(exc) if isinstance(exc, PipelineError) else type(exc).__name__
                     LOGGER.error("Заказ %s: %s", run_id, error)
-                    write_json(path, {"status": "error", "error": error, "started": started,
-                                      "through": through})
+                    write_json(path, {**job, "status": "error", "error": error})
             self.active[run_id] = self.pool.submit(work)
         return run_id
 
@@ -86,6 +91,13 @@ class Jobs:
     def retry(self, run_id: str) -> str:
         path = self.store.directory(run_id) / "web-job.json"
         state = read_json(path) if path.exists() else {}
+        operation = state.get("operation") or {}
+        if operation.get("kind") == "revision":
+            return self.revision(run_id, operation["scene"], operation["note"], operation["label"],
+                                 operation.get("label_uz", ""))
+        if operation.get("kind") == "edit_script":
+            return self.edit_script(run_id, operation["rows"], operation["note"],
+                                    rewrite=operation["rewrite"])
         return self.render(run_id, reviewing=state.get("through") == "script_audit")
 
     def edit_script(self, run_id: str, rows: list, note: str, *, rewrite: bool) -> str:
@@ -145,11 +157,13 @@ class Jobs:
                     except OSError:
                         archived.rename(current)
                         raise
-        return self.submit(run_id, change, final="review", through="script_audit")
+        operation = {"kind": "edit_script", "rows": rows, "note": note, "rewrite": rewrite}
+        return self.submit(run_id, change, final="review", through="script_audit", operation=operation)
 
-    def revision(self, run_id: str, scene: int, note: str, label: str) -> str:
-        return self.submit(run_id, lambda: revise(self.store, run_id, scene, note, label=label),
-                           final="done")
+    def revision(self, run_id: str, scene: int, note: str, label: str, label_uz: str = "") -> str:
+        operation = {"kind": "revision", "scene": scene, "note": note, "label": label, "label_uz": label_uz}
+        return self.submit(run_id, lambda: revise(self.store, run_id, scene, note, label=label, label_uz=label_uz),
+                           final="done", operation=operation)
 
     def approve(self, run_id: str) -> str:
         with self.store.lock(run_id) as directory:
@@ -172,10 +186,14 @@ class Jobs:
             if (p / "run.json").is_file():
                 data = read_json(p / "run.json")
                 status = self.state(p.name)
-                entries.append((data["created_at"], p.name, data["brief"].get("task") or p.name,
-                                status.get("status", "unknown")))
-        return [(f"{day[:10]} · {task[:70]} · {status}", run_id)
-                for day, run_id, task, status in sorted(entries, reverse=True)[:50]]
+                created = datetime.fromisoformat(data["created_at"]).astimezone(ZoneInfo("Asia/Tashkent"))
+                manifest = self.manifest(p.name)
+                verdict = "/".join(dict.fromkeys(entry["verdict"] for entry in manifest["versions"])) if manifest else ""
+                entries.append((created, p.name, data["brief"].get("task") or p.name,
+                                status.get("status", "unknown"), verdict))
+        return [(f"{created:%Y-%m-%d %H:%M:%S} · {task[:65]} · {status}"
+                 + (f" · {verdict}" if verdict else "") + f" · {run_id[-6:]}", run_id)
+                for created, run_id, task, status, verdict in sorted(entries, reverse=True)[:50]]
 
     def state(self, run_id: str) -> dict:
         run = self.store.directory(run_id)

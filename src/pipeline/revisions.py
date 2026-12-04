@@ -4,10 +4,11 @@ import shutil
 from itertools import pairwise
 from pathlib import Path
 
+from .audio_stage import BED_GAIN, render_mix
 from .files import PipelineError, write_json
 from .media import ffmpeg
 from .render import render_video
-from .timeline_builder import FPS, cuts_between
+from .timeline_builder import FPS, _prepare_asset, cuts_between
 
 
 def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label: str = "") -> tuple[int, int]:
@@ -20,6 +21,8 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
         scales[str(scene_number)] = max(.75, old - .1)
         return scene["from"], scene["to"]
     if action == "hook":
+        if scene_number != 1:
+            raise PipelineError("Хук можно заменить только в первой сцене")
         if new_label:
             timeline["hook"] = new_label
         scene["shots"][0]["motion"] = -.8
@@ -28,7 +31,7 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
         scene["label"] = new_label
     if action == "replace_clip":
         for shot in scene["shots"]:
-            shot.update(asset=None, kind="kinetic", motion=-.7)
+            shot.update(asset=None, kind="kinetic", motion=-.7, credit=None)
     elif action == "pace":
         words = [word for word in timeline["words"]
                  if scene["from"] <= round(word["start"] * FPS) < scene["to"]]
@@ -44,6 +47,18 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
     else:
         raise PipelineError(f"Неизвестный тип доработки: {action}")
     return scene["from"], scene["to"]
+
+
+def install_replacement(timeline: dict, number: int, items: list[dict], public: Path, name: str) -> None:
+    shots = timeline["scenes"][number - 1]["shots"]
+    for index, (shot, item) in enumerate(zip(shots, items, strict=False)):
+        kind = item.get("kind", "video")
+        try:
+            filename = _prepare_asset(item, public, f"{name}-{index}", kind, (shot["to"] - shot["from"]) / FPS,
+                                      timeline["width"], timeline["height"])
+        except PipelineError:
+            continue
+        shot.update(kind=kind, asset=filename, credit=item["credit"])
 
 
 def splice(
@@ -88,19 +103,13 @@ def render_revision(
 
 
 def reduce_music(original: Path, destination: Path, public: Path, timeline: dict, vocal: Path,
-                 *, speech_speed: float) -> None:
-    """Lower the bed by combining the premix with the time-aligned narration."""
-    voice = vocal
-    filters = (
-        f"[1:a]atempo={speech_speed:.6f},adelay=340:all=1,apad[v];"
-        "[0:a][v]amix=inputs=2:weights='0.55 0.45':duration=first:normalize=0,"
-        "loudnorm=I=-14:TP=-1.5:LRA=9[a]"
-    )
-    mix = public / f"{timeline['lang']}-reduced-bed.wav"
-    ffmpeg("-loglevel", "error", "-i", str(original), "-i", str(voice),
-           "-filter_complex", filters, "-map", "[a]", "-t", str(timeline["frames"] / FPS),
-           "-ar", "48000", "-ac", "2", str(mix))
+                 music: Path, *, speech_speed: float, tag: str) -> None:
+    """Rebuild the mix with a quieter bed and replace just the audio stream."""
+    mix = public / f"{tag}-mix.wav"
+    gain = timeline.get("musicGain", BED_GAIN) / 2
+    render_mix(vocal, music, mix, seconds=timeline["frames"] / FPS, speed=speech_speed, gain=gain)
     ffmpeg("-loglevel", "error", "-i", str(original), "-i", str(mix), "-map", "0:v",
            "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
            "-movflags", "+faststart", str(destination))
     timeline["audio"] = mix.name
+    timeline["musicGain"] = gain

@@ -37,7 +37,8 @@ def parser() -> argparse.ArgumentParser:
     revise.add_argument("--run", required=True)
     revise.add_argument("--scene", type=int, required=True)
     revise.add_argument("--note", required=True)
-    revise.add_argument("--text", default="")
+    revise.add_argument("--text", default="", help="Новый русский экранный текст")
+    revise.add_argument("--text-uz", default="", help="Новый узбекский экранный текст")
     telegram = commands.add_parser("telegram-sync", help="Получить решения Telegram")
     for command in (run, quick, batch, revise, telegram):
         command.add_argument("--config", type=Path, help="Переопределения pipeline.yaml")
@@ -107,7 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                                 row["seconds"], row["api_cost_usd"], row.get("output", ""))
                 print(json.dumps(rows, ensure_ascii=False))
                 return int(any(row["status"] == "error" for row in rows))
-            result = (revise(store, args.run, args.scene, args.note, label=args.text)
+            result = (revise(store, args.run, args.scene, args.note, label=args.text, label_uz=args.text_uz)
                       if args.command == "revise" else {"decisions": sync_telegram(store.home)})
             print(json.dumps(result, ensure_ascii=False))
             return 0

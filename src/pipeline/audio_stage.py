@@ -1,8 +1,12 @@
 """Synthesize, align and mix language versions using replaceable audio adapters."""
 
 import logging
+import math
+import re
 import shutil
 import time
+from collections.abc import Callable
+from difflib import SequenceMatcher
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,6 +23,8 @@ from .text_normalize_uz import normalize as normalize_uz
 from .tts import align_whisper, edge, elevenlabs_stub, gemini, mms
 
 LOGGER = logging.getLogger(__name__)
+SPEECH_LEAD = .34
+BED_GAIN = .32
 
 
 def _synthesize(
@@ -32,7 +38,7 @@ def _synthesize(
     if provider == "gemini":
         gemini.synthesize(PAUSES.sub("\n", text), settings["gemini"], voice, output, cache)
     elif provider == "mms":
-        mms.synthesize(text, settings["mms"]["models"][language], language, output)
+        return mms.synthesize(text, settings["mms"]["models"][language], language, output)
     elif provider == "elevenlabs":
         elevenlabs_stub.synthesize()
     else:
@@ -53,19 +59,23 @@ def _cache_audio(
         saved, meta = cache / f"{key}.wav", cache / f"{key}.json"
         if saved.is_file() and meta.is_file():
             stored = read_json(meta)
-            shutil.copyfile(saved, output)
-            return provider, stored["words"], stored["alignment"]
+            if stored["words"] or provider != "mms":
+                shutil.copyfile(saved, output)
+                return provider, stored["words"], stored["alignment"]
         try:
             with TemporaryDirectory(dir=cache) as temp:
                 clip = Path(temp) / "voice.wav"
                 words = _synthesize(provider, context, text, language, clip, cache)
-                alignment = "word_boundary" if words else "estimated"
-                if not words:
+                alignment = "word_boundary" if provider == "edge" and words else "estimated"
+                if alignment == "estimated":
                     try:
-                        words = align_whisper.word_boundaries(
-                            clip, str(settings.get("whisper_model", "large-v3-turbo")), language,
+                        recognized = align_whisper.word_boundaries(
+                            clip, str(settings.get("whisper_model", "base")), language,
                         )
-                        if words:
+                        expected = _tokens(PAUSES.sub(" ", text))
+                        actual = [token for item in recognized for token in _tokens(item["text"])]
+                        if SequenceMatcher(None, expected, actual, autojunk=False).ratio() >= .84:
+                            words = recognized
                             alignment = "whisper"
                     except Exception as exc:  # noqa: BLE001 - optional alignment backend
                         LOGGER.warning("Озвучка %s: выравнивание недоступно (%s)",
@@ -84,34 +94,63 @@ def _cache_audio(
     raise PipelineError(f"Ни один голос для {language} не сработал. Повторите запуск через --resume")
 
 
-def _timings(original: list[str], normalized: list[str], marks: list[dict], seconds: float) -> list[dict]:
-    """Project provider word boundaries back to the exact display text."""
-    sizes = [max(1, len(PAUSES.sub("", text).split())) for text in normalized]
-    total = sum(sizes)
-    cursor = 0
+def _tokens(text: str) -> list[str]:
+    text = re.sub("[ʻʼ‘’']", "", text.casefold())
+    return re.findall(r"[^\W_]+", text)
+
+
+def _timings(
+    original: list[str], normalize: Callable[[str], str], marks: list[dict], seconds: float,
+) -> tuple[list[dict], float]:
+    """Align spoken tokens first, then restore the original display words."""
+    displays = [PAUSES.sub(" ", text).split() for text in original]
+    spans = [[_tokens(normalize(word)) for word in words] for words in displays]
+    expected = [token for scene in spans for word in scene for token in word]
+    observed = []
+    observed_times = []
+    for mark in marks:
+        tokens = _tokens(mark["text"])
+        if not tokens:
+            continue
+        start = min(seconds, max(0., mark["start"]))
+        end = min(seconds, max(start, mark["end"]))
+        observed.extend(tokens)
+        observed_times.extend([(start + (end - start) * i / len(tokens),
+                                start + (end - start) * (i + 1) / len(tokens))
+                               for i in range(len(tokens))])
+    timings = [(0., 0.)] * len(expected)
+    cursor, previous_end, matched = 0, 0., 0
+    for a, b, size in SequenceMatcher(None, expected, observed, autojunk=False).get_matching_blocks():
+        next_start = observed_times[b][0] if size else seconds
+        gap = max(0., next_start - previous_end) / max(1, a - cursor)
+        for index in range(cursor, a):
+            offset = index - cursor
+            timings[index] = (previous_end + gap * offset, previous_end + gap * (offset + 1))
+        for index in range(size):
+            timings[a + index] = observed_times[b + index]
+        if size:
+            previous_end = observed_times[b + size - 1][1]
+        matched += size
+        cursor = a + size
+
+    cursor, previous_end = 0, 0.
     scenes = []
-    for text, size in zip(original, sizes, strict=True):
-        words = PAUSES.sub("", text).split()
-
-        def time_at(position: float) -> float:
-            if not marks:
-                return seconds * position / total
-            if position >= total:
-                return seconds
-            index = min(len(marks) - 1, int(position * len(marks) / total))
-            return min(seconds, marks[index]["start"])
-
-        start, end = time_at(cursor), time_at(cursor + size)
+    for words, groups in zip(displays, spans, strict=True):
         display = []
-        for index, word in enumerate(words):
-            left = cursor + index * size / len(words)
-            right = cursor + (index + 1) * size / len(words)
-            word_start = time_at(left)
-            word_end = min(seconds, max(word_start + .04, time_at(right)))
-            display.append({"text": word, "start": round(word_start, 3), "end": round(word_end, 3)})
-        scenes.append({"start": round(start, 3), "end": round(end, 3), "words": display})
-        cursor += size
-    return scenes
+        for word, group in zip(words, groups, strict=True):
+            if not group:
+                if display:
+                    display[-1]["text"] += " " + word
+                continue
+            start = max(previous_end, timings[cursor][0])
+            cursor += len(group)
+            end = max(start, timings[cursor - 1][1])
+            display.append({"text": word, "start": round(start, 3), "end": round(end, 3)})
+            previous_end = end
+        if not display:
+            raise PipelineError("В сцене нет слов для озвучки и субтитров")
+        scenes.append({"start": display[0]["start"], "end": display[-1]["end"], "words": display})
+    return scenes, matched / len(expected)
 
 
 def narration(context: StageContext, directory: Path) -> dict:
@@ -128,12 +167,30 @@ def narration(context: StageContext, directory: Path) -> dict:
         output = directory / f"{language}-voice.wav"
         provider, marks, alignment = _cache_audio(context, language, "\n".join(normalized), output)
         seconds = duration(output)
+        scenes, matched = _timings(originals, normalization, marks, seconds)
+        if matched < .8:
+            alignment = "estimated"
         results.append({"language": language, "provider": provider, "alignment": alignment,
                         "duration": seconds, "path": output.name,
-                        "scenes": _timings(originals, normalized, marks, seconds)})
+                        "scenes": scenes, "matched_word_fraction": round(matched, 3)})
         if index + 1 < len(script.versions):
             time.sleep(1)
     return {"voices": results}
+
+
+def render_mix(voice: Path, music: Path, output: Path, *, seconds: float, speed: float, gain: float) -> None:
+    filters = (
+        f"[0:a]atempo={speed:.6f},highpass=f=75,acompressor=threshold=0.125:ratio=2,"
+        f"adelay={round(SPEECH_LEAD * 1000)}:all=1,apad,asplit=2[v][s];"
+        f"[1:a]volume={gain},afade=t=in:st=0:d=0.7,"
+        f"afade=t=out:st={seconds - 1.6:.3f}:d=1.6[m];"
+        "[m][s]sidechaincompress=threshold=0.018:ratio=5:attack=25:release=420[d];"
+        "[v][d]amix=inputs=2:duration=first:normalize=0,"
+        "loudnorm=I=-14:TP=-1.5:LRA=9[out]"
+    )
+    ffmpeg("-loglevel", "error", "-i", str(voice), "-stream_loop", "-1", "-i", str(music),
+           "-filter_complex_threads", "1", "-filter_complex", filters,
+           "-map", "[out]", "-t", str(seconds), "-ar", "48000", "-ac", "2", str(output))
 
 
 def mix_audio(context: StageContext, directory: Path) -> dict:
@@ -146,27 +203,16 @@ def mix_audio(context: StageContext, directory: Path) -> dict:
     for voice in context.results["tts"]["voices"]:
         language = voice["language"]
         source = context.run_dir / "tts" / voice["path"]
-        lead, end_card = .34, 2.5
+        lead, end_card = SPEECH_LEAD, 2.5
         speech_available = wanted - lead - end_card
         speed = voice["duration"] / speech_available
         # Keep synthesized speech intelligible while filling the requested duration.
         speed = min(1.40, max(.75, speed))
-        seconds = max(wanted, min(120, voice["duration"] / speed + lead + end_card))
-        if seconds > 120:
-            raise PipelineError("Озвучка не помещается в 120 секунд")
+        seconds = math.ceil(max(wanted, voice["duration"] / speed + lead + end_card) * 30 - 1e-6) / 30
+        if seconds > min(120, wanted * 1.1):
+            raise PipelineError(f"Озвучка {language.upper()} не помещается в {wanted} с. Сократите сценарий")
         mixed = directory / f"{language}-mix.wav"
-        filters = (
-            f"[0:a]atempo={speed:.6f},highpass=f=75,acompressor=threshold=0.125:ratio=2,"
-            f"adelay={round(lead * 1000)}:all=1,apad,asplit=2[v][s];"
-            f"[1:a]volume=0.32,afade=t=in:st=0:d=0.7,"
-            f"afade=t=out:st={seconds - 1.6:.3f}:d=1.6[m];"
-            "[m][s]sidechaincompress=threshold=0.018:ratio=5:attack=25:release=420[d];"
-            "[v][d]amix=inputs=2:duration=first:normalize=0,"
-            "loudnorm=I=-14:TP=-1.5:LRA=9[out]"
-        )
-        ffmpeg("-loglevel", "error", "-i", str(source), "-stream_loop", "-1", "-i", str(music),
-               "-filter_complex_threads", "1", "-filter_complex", filters,
-               "-map", "[out]", "-t", str(seconds), "-ar", "48000", "-ac", "2", str(mixed))
+        render_mix(source, music, mixed, seconds=seconds, speed=speed, gain=BED_GAIN)
         adjusted = []
         for scene in voice["scenes"]:
             words = [{**word, "start": word["start"] / speed + lead,

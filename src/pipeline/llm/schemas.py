@@ -20,6 +20,7 @@ class Scene(Payload):
     on_screen_text: Text
     visual_intent: Text
     mood: Text = "news"
+    chapter: int | None = Field(default=None, ge=1, le=16)
 
     @model_validator(mode="after")
     def short_screen_text(self) -> Self:
@@ -65,13 +66,23 @@ class Script(Payload):
             raise ValueError("Повтор языковой версии")
         if len({len(version.scenes) for version in self.versions}) != 1:
             raise ValueError("Языковые версии должны иметь одинаковое число сцен")
+        chapters = [[scene.chapter for scene in version.scenes] for version in self.versions]
+        if any(chapter != chapters[0] for chapter in chapters):
+            raise ValueError("Порядок разделов должен совпадать в языковых версиях")
+        if any(chapters[0]):
+            steps = [step for step in chapters[0] if step is not None]
+            if len(steps) != len(chapters[0]) or sorted(steps) != steps or set(steps) != set(
+                range(1, max(steps) + 1)
+            ):
+                raise ValueError("Номера разделов должны идти подряд, начиная с первого")
         return self
 
 
 class Claim(Payload):
     language: Language
     claim: Text
-    classification: Literal["supported", "general_knowledge", "unsupported"]
+    classification: Literal["supported", "general_knowledge", "unsupported", "not_factual"]
+    location: str = ""
     evidence: str = ""
 
 

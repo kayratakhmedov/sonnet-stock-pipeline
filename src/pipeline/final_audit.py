@@ -5,11 +5,12 @@ from pathlib import Path
 
 from .editor_review import audited_script
 from .files import read_json, read_yaml, write_json
+from .footage_stage import replacement_footage
 from .llm.client import Claude
 from .llm.schemas import VisualReview
 from .qc import check, evidence
 from .render import copy_render_assets
-from .revisions import apply_revision, reduce_music, render_revision
+from .revisions import apply_revision, install_replacement, reduce_music, render_revision
 from .runner import Stage, StageContext
 from .settings import project_root
 
@@ -50,7 +51,7 @@ def audit_final(context: StageContext, directory: Path) -> dict:
             history.append(review.model_dump(mode="json"))
             scores = [score.score for score in review.scores]
             if (
-                {s.criterion for s in review.scores} == set(CRITERIA) and scores
+                len(scores) == len(CRITERIA) and {s.criterion for s in review.scores} == set(CRITERIA)
                 and min(scores) >= rubric["minimum_score"]
                 and sum(scores) / len(scores) >= rubric["minimum_mean"]
                 and metrics["status"] != "fail"
@@ -59,7 +60,11 @@ def audit_final(context: StageContext, directory: Path) -> dict:
                 break
             if attempt >= rubric["max_rewrites"] or not review.revisions:
                 break
-            revision = review.revisions[0]
+            revision = next((fix for fix in review.revisions
+                             if fix.action == "music" or (1 <= fix.scene <= len(timeline["scenes"])
+                                and (fix.action != "hook" or fix.scene == 1))), None)
+            if revision is None:
+                break
             temp = directory / f"{stem}-v{attempt + 2}"
             temp.mkdir()
             if revision.action == "music":
@@ -68,15 +73,24 @@ def audit_final(context: StageContext, directory: Path) -> dict:
                     public = directory / "media"
                 updated = temp / entry["file"]
                 voice = voices[language]
+                bed = context.results["music"].get("music_file")
+                music = Path(bed) if bed else context.run_dir / "music" / "original-bed.wav"
                 reduce_music(file, updated, public, timeline,
-                             context.run_dir / "tts" / f"{language}-voice.wav",
-                             speech_speed=voice["speed"])
+                             context.run_dir / "tts" / f"{language}-voice.wav", music,
+                             speech_speed=voice["speed"], tag=f"{stem}-v{attempt + 2}")
                 file = updated
             elif 1 <= revision.scene <= len(timeline["scenes"]):
                 version = next(v for v in script.versions if v.language == language)
                 hook = next((h for h in version.hook_options if h != timeline["hook"]), "")
+                replacement = []
+                if revision.action == "replace_clip":
+                    replacement = replacement_footage(context, timeline, revision.scene, revision.issue, temp)
+                    if replacement and public == render / "media":
+                        copy_render_assets(render, directory)
+                        public = directory / "media"
                 bounds = apply_revision(timeline, revision.scene, revision.action,
                                         new_label=hook if revision.action == "hook" else "")
+                install_replacement(timeline, revision.scene, replacement, public, f"{stem}-edit-{attempt}")
                 file = render_revision(file, public, temp, timeline, bounds, entry["file"])
             else:
                 break

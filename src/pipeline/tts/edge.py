@@ -3,6 +3,7 @@
 import asyncio
 import fcntl
 import ssl
+import time
 import wave
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,7 +24,8 @@ async def stream_edge(text: str, voice: str, rate: str, path: Path) -> list[dict
     host = urlsplit(WSS_URL).hostname
     proxies = getproxies()
     proxy = None if proxy_bypass(host) else proxies.get("wss", proxies.get("https"))
-    speak = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary", proxy=proxy)
+    speak = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary", proxy=proxy,
+                                 receive_timeout=25, max_retries=0)
     words = []
     with path.open("wb") as output:
         async for word in speak.stream():
@@ -41,7 +43,8 @@ async def stream_edge(text: str, voice: str, rate: str, path: Path) -> list[dict
 def synthesize(text: str, voice: str, rate: str, output: Path, cache: Path) -> list[dict]:
     words = []
     offset = 0.
-    with (cache / ".edge.lock").open("a") as lock, wave.open(str(output), "wb") as wav:
+    voice_tag = "".join(char for char in voice if char.isalnum())
+    with (cache / f".edge-{voice_tag}.lock").open("a") as lock, wave.open(str(output), "wb") as wav:
         fcntl.flock(lock, fcntl.LOCK_EX)
         wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
         for segment in PAUSES.split(text):
@@ -53,16 +56,16 @@ def synthesize(text: str, voice: str, rate: str, output: Path, cache: Path) -> l
                 offset += seconds
                 continue
             raw, converted = output.with_suffix(".mp3"), output.with_suffix(".segment.wav")
+            deadline = max(50, min(240, len(segment) / 7 + 25))
             for attempt in range(3):
                 try:
                     fragment = asyncio.run(asyncio.wait_for(
-                        stream_edge(segment.strip(), voice, rate, raw), timeout=120,
+                        stream_edge(segment.strip(), voice, rate, raw), timeout=deadline,
                     ))
                     break
                 except Exception as exc:
                     if attempt == 2:
                         raise PipelineError(f"Edge TTS: {type(exc).__name__}") from exc
-                    import time
                     time.sleep(2 ** attempt)
             try:
                 ffmpeg("-loglevel", "error", "-i", str(raw), "-ac", "1", "-ar", "24000",

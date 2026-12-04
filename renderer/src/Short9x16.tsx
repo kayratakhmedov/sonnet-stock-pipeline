@@ -4,10 +4,12 @@ import {
   AbsoluteFill, Audio, Easing, Img, OffthreadVideo, Sequence, interpolate, staticFile,
   useCurrentFrame, useVideoConfig,
 } from 'remotion';
+import {SceneIllustration} from './SceneIllustration';
 
 type Word = {text: string; start: number; end: number};
 type Shot = {from: number; to: number; asset: string | null; kind: string; motion: number};
-type Scene = {from: number; to: number; label: string; shots: Shot[]};
+type Scene = {from: number; to: number; label: string; shots: Shot[];
+  chapter?: number | null; intent?: string};
 export type Timeline = {
   width: number;
   height: number;
@@ -23,11 +25,13 @@ export type Timeline = {
   endAt: number;
   scenes: Scene[];
   words: Word[];
+  captionPages?: {start: number; end: number; words: Word[]}[];
   colors: {navy: string; paper: string; accent: string};
   font: string;
   captionScale: number;
   captionOverrides?: Record<string, number>;
   showSteps: boolean;
+  chapterCount?: number;
 };
 
 const easing = Easing.bezier(.2, .6, .24, 1);
@@ -76,21 +80,22 @@ const KineticText = ({label, heading = false, accent, width}: {
 }) => {
   const frame = useCurrentFrame();
   const words = label.split(' ');
+  const size = heading ? Math.min(102, Math.max(66, 151 - label.length * 1.95)) : 84;
   const scale = Math.max(.58, Math.min(1, width / 1080));
-  return <div style={{fontWeight: 700, fontSize: (heading ? 112 : 93) * scale,
-    lineHeight: 1.01, letterSpacing: '-.045em', maxWidth: '100%', textWrap: 'balance'}}>
+  return <div style={{fontWeight: 700, fontSize: size * scale,
+    lineHeight: 1.01, letterSpacing: '-.035em', maxWidth: '100%', textWrap: 'balance'}}>
     {words.map((word, index) => {
       const appear = interpolate(frame, [index * 2 - 2, index * 2 + 8], [0, 1], {...clamp, easing});
       return <span key={`${word}-${index}`} style={{display: 'inline-block', marginRight: '.2em',
         color: index === words.length - 1 ? accent : 'inherit',
-        opacity: appear, translate: `0 ${(1 - appear) * 17}px`}}>{word}</span>;
+        opacity: appear, whiteSpace: 'nowrap', translate: `0 ${(1 - appear) * 17}px`}}>{word}</span>;
     })}
   </div>;
 };
 
 const HookTitle = ({video, scene}: {video: Timeline; scene: Scene}) =>
-  <AbsoluteFill style={{justifyContent: 'center', padding: '0 11%', paddingBottom: '9%'}}>
-    <div style={{maxWidth: '92%', position: 'relative'}}>
+  <AbsoluteFill style={{justifyContent: 'center', padding: '0 11%', paddingTop: '7%'}}>
+    <div style={{maxWidth: '95%', position: 'relative'}}>
       <div style={{width: 72, height: 5, background: video.colors.accent, marginBottom: 30}}/>
       <KineticText label={video.hook || scene.label} heading accent={video.colors.accent}
         width={video.width}/>
@@ -114,21 +119,26 @@ const Captions = ({video}: {video: Timeline}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const time = frame / fps * 1000;
-  const {pages} = useMemo(() => createTikTokStyleCaptions({
+  const pages = useMemo(() => video.captionPages?.map(page => ({
+    startMs: page.start * 1000, durationMs: (page.end - page.start) * 1000,
+    tokens: page.words.map((word, index) => ({text: (index ? ' ' : '') + word.text,
+      fromMs: word.start * 1000, toMs: word.end * 1000})),
+  })) ?? createTikTokStyleCaptions({
     captions: video.words.map((word, index) => ({
       text: (index ? ' ' : '') + word.text, startMs: word.start * 1000,
       endMs: word.end * 1000, timestampMs: word.start * 1000, confidence: null,
     })),
     combineTokensWithinMilliseconds: 1350,
     breakOnSilenceAfterMilliseconds: 550,
-  }), [video.words]);
+  }).pages, [video.captionPages, video.words]);
   const current = pages.find(page => time >= page.startMs && time < page.startMs + page.durationMs);
   if (!current || frame >= video.endAt) return null;
   const index = video.scenes.findIndex(scene => frame >= scene.from && frame < scene.to) + 1;
   const captionScale = video.captionOverrides?.[String(index)] ?? video.captionScale;
   return <div style={{position: 'absolute', left: '11%', width: '74%',
     bottom: video.height / video.width > 1.3 ? '22%' : '14%',
-    color: video.colors.paper, fontWeight: 700, fontSize: Math.min(48, video.width * .046) * captionScale,
+    color: video.colors.paper, fontWeight: 700, fontSize: Math.min(47, video.width * .045) * captionScale,
+    overflowWrap: 'anywhere', textWrap: 'balance',
     lineHeight: 1.24, letterSpacing: '-.02em', textShadow: '0 2px 8px #000b'}}>
     <span style={{background: '#071a2ce8', padding: '7px 12px', borderRadius: 7,
       boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone'}}>
@@ -151,6 +161,12 @@ const EndCard = ({video}: {video: Timeline}) =>
       color: video.colors.accent, fontWeight: 400}}>{video.source}</div>}
   </AbsoluteFill>;
 
+const FallbackIllustration = ({scene, accent}: {scene: Scene; accent: string}) => {
+  const frame = useCurrentFrame() + scene.from;
+  const active = scene.shots.find(shot => shot.from <= frame && frame < shot.to);
+  return active && !active.asset ? <SceneIllustration intent={scene.intent} accent={accent}/> : null;
+};
+
 export const Short9x16 = (video: Timeline) =>
   <AbsoluteFill style={{background: video.colors.navy, color: video.colors.paper,
     fontFamily: `"${video.font}", "Noto Sans", sans-serif`}}>
@@ -162,14 +178,15 @@ export const Short9x16 = (video: Timeline) =>
         {shot.asset ? <FootageClip shot={shot}/> :
           <Artwork colors={video.colors} scene={index} motion={shot.motion}/>}
       </Sequence>)}
+      <FallbackIllustration scene={scene} accent={video.colors.accent}/>
       {index === 0 && <Sequence durationInFrames={Math.min(60, scene.to - scene.from)}>
         <HookTitle video={video} scene={scene}/>
       </Sequence>}
       <Sequence from={index ? 0 : Math.min(60, scene.to - scene.from)} layout="none">
-        <div style={{position: 'absolute', left: '11%', right: '14%', top: '37%'}}>
-          {video.showSteps && <div style={{fontSize: Math.min(29, video.width * .029),
+        <div style={{position: 'absolute', left: '11%', right: '14%', top: '46%'}}>
+          {video.showSteps && (scene.chapter || video.chapterCount === undefined) && <div style={{fontSize: Math.min(29, video.width * .029),
             color: video.colors.accent, marginBottom: 18, fontWeight: 400}}>
-            {index + 1}/{video.scenes.length}
+            {scene.chapter ?? index + 1}/{video.chapterCount || video.scenes.length}
           </div>}
           <KineticText label={scene.label} accent={video.colors.accent} width={video.width}/>
         </div>

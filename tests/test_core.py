@@ -178,3 +178,23 @@ def test_anthropic_cost_threshold_cache_batch_and_duplicate(tmp_path, caplog):
     assert "110000 входных токенов" in caplog.text
     with pytest.raises(PipelineError, match="Повторный идентификатор"):
         tracker.record(**request, batch=False)
+
+
+def test_batch_checkpoints_are_scoped_by_language_and_keep_variants(tmp_path):
+    from pipeline.automation import batch
+
+    settings = load_settings(ROOT)
+    settings.pipeline.llm.provider = "mock"
+    store = RunStore(tmp_path / "data")
+    queue = tmp_path / "queue"
+    queue.mkdir()
+    (queue / "demo.yaml").write_text("task: Помощь бездомным животным\nvariants: 2\n")
+    first, = batch(queue, store, settings, lang="uz", through="script_audit")
+    repeated, = batch(queue, store, settings, lang="uz", through="script_audit")
+    russian, = batch(queue, store, settings, lang="ru", through="script_audit")
+    assert first["status"] == "done"
+    assert repeated["status"] == "reused"
+    assert len(first["variants"]) == 2
+    assert repeated["variants"] == first["variants"]
+    assert all(store.load(run).brief.languages == ["ru"] for run in russian["variants"])
+    assert set(russian["variants"]).isdisjoint(first["variants"])
