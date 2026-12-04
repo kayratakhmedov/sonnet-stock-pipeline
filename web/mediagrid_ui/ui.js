@@ -259,7 +259,7 @@ function runResult(data) {
   const result=node('div','result-grid');
   for(const item of data.artifacts){
     const panel=node('article','result-item',node('h3','',t(item.language)));
-    const video=node('video',''); video.controls=true; video.playsInline=true; video.preload='none';
+    const video=node('video',''); video.controls=true; video.playsInline=true; video.preload='metadata';
     if(item.files['cover.jpg']) video.poster=fileLink(item.files['cover.jpg']);
     if(item.files['video.mp4']) video.src=fileLink(item.files['video.mp4']);
     panel.append(video);
