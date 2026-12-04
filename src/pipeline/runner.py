@@ -1,0 +1,118 @@
+"""Run ordered stages and publish each successful stage directory atomically."""
+
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+
+from .cost_tracker import CostReport, CostTracker
+from .files import PipelineError, read_json, write_json
+from .progress import ProgressLog
+from .run_store import RunSnapshot, RunStore
+
+StageResult = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class StageContext:
+    snapshot: RunSnapshot
+    run_dir: Path
+    results: dict[str, StageResult]
+    cost: CostTracker
+
+
+@dataclass(frozen=True)
+class Stage:
+    name: str
+    title_ru: str
+    title_uz: str
+    execute: Callable[[StageContext, Path], StageResult]
+
+
+@dataclass(frozen=True)
+class RunResult:
+    completed: list[str]
+    reused: list[str]
+    cost: CostReport
+
+
+def execute(
+    store: RunStore, snapshot: RunSnapshot, stages: Sequence[Stage],
+) -> RunResult:
+    names = [stage.name for stage in stages]
+    if (
+        not names or len(set(names)) != len(names)
+        or any(re.fullmatch(r"[a-z][a-z0-9_]*", name) is None for name in names)
+    ):
+        raise ValueError("Ожидается непустой список этапов с уникальными идентификаторами")
+
+    with store.lock(snapshot.run_id) as directory:
+        progress = ProgressLog(directory)
+        progress.recover()
+        llm = snapshot.settings.pipeline.llm
+        cost = CostTracker(
+            directory / "cost.json", llm.pricing, warn_prompt_tokens=llm.warn_prompt_tokens,
+        )
+        cost.initialize()
+        context = StageContext(snapshot, directory, {}, cost)
+        reused = []
+        for index, stage in enumerate(stages):
+            checkpoint = directory / stage.name
+            start_percent = index * 100 // len(stages)
+            end_percent = (index + 1) * 100 // len(stages)
+            if checkpoint.is_dir():
+                result = read_json(checkpoint / "result.json")
+                if not isinstance(result, dict):
+                    raise PipelineError(f"Повреждён результат этапа {stage.name}")
+                context.results[stage.name] = result
+                reused.append(stage.name)
+                progress.emit(
+                    stage=stage.name, substep="resume", status="done",
+                    percent=100, overall_percent=end_percent,
+                    message_ru=f"{stage.title_ru} · результат восстановлен",
+                    message_uz=f"{stage.title_uz} · natija tiklandi",
+                )
+                continue
+
+            progress.emit(
+                stage=stage.name, substep="start", status="running",
+                percent=0, overall_percent=start_percent,
+                message_ru=f"{stage.title_ru} · выполняется",
+                message_uz=f"{stage.title_uz} · bajarilmoqda",
+            )
+            try:
+                with TemporaryDirectory(dir=directory, prefix=f".{stage.name}-") as scratch:
+                    stage_dir = Path(scratch)
+                    result = stage.execute(context, stage_dir)
+                    if not isinstance(result, dict):
+                        raise PipelineError(f"Этап {stage.name} должен вернуть JSON-объект")
+                    write_json(stage_dir / "result.json", result)
+                    stage_dir.rename(checkpoint)
+            except (Exception, KeyboardInterrupt) as exc:
+                progress.emit(
+                    stage=stage.name, substep="failed", status="error",
+                    percent=0, overall_percent=start_percent,
+                    message_ru=f"{stage.title_ru} · ошибка ({type(exc).__name__})",
+                    message_uz=f"{stage.title_uz} · xatolik ({type(exc).__name__})",
+                )
+                if isinstance(exc, (PipelineError, KeyboardInterrupt)):
+                    raise
+                raise PipelineError(f"Ошибка этапа {stage.name}: {type(exc).__name__}") from exc
+
+            context.results[stage.name] = result
+            progress.emit(
+                stage=stage.name, substep="complete", status="done",
+                percent=100, overall_percent=end_percent,
+                message_ru=f"{stage.title_ru} · готово",
+                message_uz=f"{stage.title_uz} · tayyor",
+            )
+        return RunResult(names, reused, cost.report())
+
+
+def prepare_brief(context: StageContext, _directory: Path) -> StageResult:
+    return context.snapshot.brief.model_dump(mode="json")
+
+
+CORE_STAGES = (Stage("brief", "Подготовка брифа", "Brifni tayyorlash", prepare_brief),)

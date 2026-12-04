@@ -20,3 +20,37 @@ license_guard:
 
 publish:
   enabled: false
+
+storage:
+  home: null
+
+llm:
+  models:
+    script_writer: claude-haiku-5-5
+    fact_guard: claude-haiku-5-5
+    script_audit: claude-haiku-5-5
+    shot_planner: claude-haiku-5-5
+    clip_ranker: claude-haiku-5-5
+    editor_review: claude-haiku-5-5
+    qc: claude-haiku-5-5
+    final_audit: claude-haiku-5-5
+  warn_prompt_tokens: 90000
+  use_batch_for_scheduled: true
+  pricing:
+    # USD per million tokens, Global routing.
+    # https://platform.claude.com/docs/en/about-claude/pricing
+    claude-haiku-5-5:
+      standard:
+        input: "0.10"
+        output: "0.50"
+        cache_write_5m: "0.125"
+        cache_write_1h: "0.20"
+        cache_read: "0.01"
+      long_prompt_over_tokens: 100000
+      long_prompt:
+        input: "0.50"
+        output: "2.50"
+        cache_write_5m: "0.625"
+        cache_write_1h: "1.00"
+        cache_read: "0.05"
+      batch_multiplier: "0.5"

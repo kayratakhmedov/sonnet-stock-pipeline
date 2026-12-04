@@ -1,0 +1,120 @@
+"""Cloud command-line entry points for creating and resuming pipeline runs."""
+
+import argparse
+import json
+import logging
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from .brief_loader import Brief, load_brief
+from .files import PipelineError
+from .run_store import RunSnapshot, RunStore
+from .runner import CORE_STAGES, execute
+from .settings import Settings, data_home, load_settings, project_root
+
+LOGGER = logging.getLogger(__name__)
+
+
+def parser() -> argparse.ArgumentParser:
+    cli = argparse.ArgumentParser(prog="pipeline", description="Sonnet Stock Pipeline")
+    commands = cli.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run", help="Запустить YAML-бриф или возобновить работу")
+    run.add_argument("--brief", type=Path, help="Файл с брифом")
+    run.add_argument("--resume", metavar="RUN_ID", help="Идентификатор сохранённого запуска")
+
+    quick = commands.add_parser("quick", help="Создать запуск без YAML-брифа")
+    quick.add_argument("--agency", help="Название ведомства")
+    quick.add_argument("--task", help="Задача своими словами")
+    quick.add_argument("--facts", type=Path, help="Текстовый файл с фактами")
+    quick.add_argument("--url", help="Ссылка на исходную страницу")
+
+    for command in (run, quick):
+        command.add_argument("--config", type=Path, help="Переопределения pipeline.yaml")
+        command.add_argument("--style", type=Path, help="Переопределения style.yaml")
+        command.add_argument("--home", type=Path, help="Каталог runs, cache и output")
+        command.add_argument("--lang", choices=("uz", "ru"), help="Выпустить один язык")
+    return cli
+
+
+def resume_run(args: argparse.Namespace, store: RunStore, requested: Settings) -> RunSnapshot:
+    saved = store.load(args.resume)
+    if args.lang and saved.brief.languages != [args.lang]:
+        raise PipelineError("Для другого языка создайте новый запуск")
+    if args.config and requested.pipeline != saved.settings.pipeline:
+        raise PipelineError("Для другой конфигурации создайте новый запуск")
+    if args.style and requested.style != saved.settings.style:
+        raise PipelineError("Для другого стиля создайте новый запуск")
+    if args.brief:
+        brief = load_brief(args.brief, agency=saved.settings.style.agency)
+        if saved.language_override:
+            brief = brief.model_copy(update={"languages": [saved.language_override]})
+        if brief != saved.brief:
+            raise PipelineError("Бриф отличается от сохранённого. Создайте новый запуск")
+    return saved
+
+
+def quick_brief(args: argparse.Namespace, settings: Settings) -> Brief:
+    facts = None
+    if args.facts:
+        try:
+            facts = args.facts.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeError) as exc:
+            raise PipelineError(f"Не удалось прочитать файл фактов: {args.facts}") from exc
+    return Brief.model_validate({
+        "agency": args.agency if args.agency is not None else settings.style.agency,
+        "task": args.task,
+        "facts": facts,
+        "source_url": args.url,
+    })
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    cli = parser()
+    args = cli.parse_args(argv)
+    if args.command == "run" and not args.brief and not args.resume:
+        cli.error("для run требуется --brief или --resume")
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
+    try:
+        root = project_root()
+        settings = load_settings(root, config=args.config, style=args.style)
+        store = RunStore(data_home(root, settings, args.home))
+        if args.command == "run" and args.resume:
+            snapshot = resume_run(args, store, settings)
+        else:
+            brief = (
+                load_brief(args.brief, agency=settings.style.agency)
+                if args.command == "run" else quick_brief(args, settings)
+            )
+            snapshot = store.create(brief, settings, lang=args.lang)
+
+        LOGGER.info("Запуск %s", snapshot.run_id)
+        result = execute(store, snapshot, CORE_STAGES)
+        total = format(result.cost.total_usd, "f")
+        LOGGER.info("Стоимость API $%s", total)
+        print(json.dumps({
+            "run_id": snapshot.run_id,
+            "run_dir": str(store.directory(snapshot.run_id)),
+            "languages": snapshot.brief.languages,
+            "completed_steps": result.completed,
+            "reused_steps": result.reused,
+            "api_cost_usd": total,
+        }, ensure_ascii=False))
+        return 0
+    except ValidationError as exc:
+        for error in exc.errors(include_input=False, include_context=False, include_url=False):
+            field = ".".join(str(part) for part in error["loc"]) or "бриф или конфигурация"
+            LOGGER.error("%s · %s", field, error["msg"])
+    except (PipelineError, OSError) as exc:
+        LOGGER.error("%s", exc)
+    except KeyboardInterrupt:
+        LOGGER.error("Запуск прерван. Для продолжения используйте --resume")
+        return 130
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
