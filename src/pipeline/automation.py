@@ -24,6 +24,7 @@ from .run_store import RunStore
 from .runner import StageContext, execute
 from .settings import Settings
 from .uz_language import display_uz
+from .visual_review import coverage_issues
 
 LOGGER = logging.getLogger(__name__)
 
@@ -205,9 +206,13 @@ def revise(
                 metadata = check(updated, timeline, round(report["qc"]["duration"]), report["alignment"])
                 if metadata["status"] == "fail":
                     raise PipelineError(f"Доработка {key} не прошла QC: {metadata['errors']}")
+                metadata["media_issues"] = coverage_issues(metadata["media_coverage"], snapshot.settings.pipeline.footage)
+                if metadata["media_issues"] and metadata["status"] == "pass":
+                    metadata["status"] = "warn"
                 report.update(revisions=old, version=version, qc=metadata,
                               api_cost=cost.report().model_dump(mode="json"))
                 report["final_audit"]["verdict"] = "needs_human"
+                report["final_audit"]["media_coverage"] = metadata["media_coverage"]
                 entry["verdict"] = "needs_human"
                 package_entry(draft / key, updated, timeline, report, metadata)
                 write_json(edits / f"{key}.json", timeline)
