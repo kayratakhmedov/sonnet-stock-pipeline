@@ -1,0 +1,22 @@
+tts:
+  provider: edge
+  fallback_chain: [edge, gemini, mms]
+  rate: "+8%"
+  edge:
+    voices:
+      uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
+      ru: {female: ru-RU-SvetlanaNeural, male: ru-RU-DmitryNeural}
+  gemini:
+    model: gemini-3.8-flash-lite-tts
+    voices: {female: Kore, male: Charon}
+  mms:
+    models:
+      uz: facebook/mms-tts-uzb-script_cyrillic
+      ru: facebook/mms-tts-rus
+
+license_guard:
+  enabled: false
+  pexels_no_people_for: [policy]
+
+publish:
+  enabled: false

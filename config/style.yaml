@@ -1,0 +1,7 @@
+brand:
+  agency: Demo Agency
+  font: Noto Sans
+  colors: {navy: "#0B203A", paper: "#F4F8FA", accent: "#65E1CC"}
+ai_badge:
+  uz: Sunʼiy intellekt yordamida tayyorlangan
+  ru: Создано с помощью ИИ

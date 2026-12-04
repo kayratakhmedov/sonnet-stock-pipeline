@@ -1,0 +1,23 @@
+{
+  "name": "sonnet-stock-renderer",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "browser": "remotion browser ensure",
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "smoke": "remotion render src/index.ts SmokeVertical"
+  },
+  "dependencies": {
+    "@remotion/captions": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.8",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3"
+  }
+}
