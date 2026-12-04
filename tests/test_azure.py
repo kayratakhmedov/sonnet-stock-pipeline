@@ -10,6 +10,21 @@ from pipeline.audio_stage import _cache_audio
 from pipeline.tts import azure
 
 
+def test_azure_ssml_keeps_pitch_and_supported_voice_style_separate():
+    document = ElementTree.fromstring(azure._ssml(
+        "Пример & пауза [pause: 0.2s]", "ru-RU-Masha:MAI-Voice-2-Flash", "+5%",
+        pitch="-3%", style="reflective", style_degree=.6,
+    ))
+    style = document.find(".//{http://www.w3.org/2001/mstts}express-as")
+    assert style.attrib == {"style": "reflective", "styledegree": "0.6"}
+    prosody = style.find("{*}prosody")
+    assert prosody.attrib == {"rate": "+5%", "pitch": "-3%"}
+    assert prosody.text == "Пример & пауза " and prosody.find("{*}break").get("time") == "200ms"
+    plain = ElementTree.fromstring(azure._ssml("Sinov", "uz-UZ-MadinaNeural", "+3%", pitch="-3%"))
+    assert plain.find(".//{*}express-as") is None
+    assert plain.find(".//{*}prosody").attrib == {"rate": "+3%", "pitch": "-3%"}
+
+
 @pytest.mark.parametrize("configured,expected", [(True, "azure"), (False, "edge")])
 def test_azure_is_selected_only_with_both_settings(tmp_path, monkeypatch, configured, expected):
     monkeypatch.setenv("AZURE_SPEECH_KEY", "fixture")

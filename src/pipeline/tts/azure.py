@@ -18,7 +18,8 @@ def configured() -> bool:
     return bool(os.getenv("AZURE_SPEECH_KEY") and os.getenv("AZURE_SPEECH_REGION"))
 
 
-def _ssml(text: str, voice: str, rate: str) -> str:
+def _ssml(text: str, voice: str, rate: str, *, pitch: str | None = None,
+          style: str | None = None, style_degree: float | None = None) -> str:
     locale = "-".join(voice.split("-")[:2])
     content = []
     for part in PAUSES.split(text):
@@ -27,14 +28,19 @@ def _ssml(text: str, voice: str, rate: str) -> str:
             content.append(f'<break time="{milliseconds}ms"/>')
         else:
             content.append(escape(part))
+    pitch_attribute = f" pitch={quoteattr(pitch)}" if pitch else ""
+    spoken = f'<prosody rate={quoteattr(rate)}{pitch_attribute}>{"".join(content)}</prosody>'
+    if style:
+        degree_attribute = f" styledegree={quoteattr(str(style_degree))}" if style_degree else ""
+        spoken = f'<mstts:express-as style={quoteattr(style)}{degree_attribute}>{spoken}</mstts:express-as>'
     return (
         '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
-        f'xml:lang={quoteattr(locale)}><voice name={quoteattr(voice)}>'
-        f'<prosody rate={quoteattr(rate)}>{"".join(content)}</prosody></voice></speak>'
+        'xmlns:mstts="http://www.w3.org/2001/mstts" '
+        f'xml:lang={quoteattr(locale)}><voice name={quoteattr(voice)}>{spoken}</voice></speak>'
     )
 
 
-def _synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
+def _synthesize(text: str, voice: str, rate: str, output: Path, **prosody) -> list[dict]:
     import azure.cognitiveservices.speech as sdk
 
     key = os.environ["AZURE_SPEECH_KEY"]
@@ -53,7 +59,7 @@ def _synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
                           "end": start + event.duration.total_seconds()})
 
     synthesizer.synthesis_word_boundary.connect(on_boundary)
-    result = synthesizer.speak_ssml_async(_ssml(text, voice, rate)).get()
+    result = synthesizer.speak_ssml_async(_ssml(text, voice, rate, **prosody)).get()
     if result.reason != sdk.ResultReason.SynthesizingAudioCompleted:
         cancellation = result.cancellation_details
         category = cancellation.error_code.name if cancellation else result.reason.name
@@ -68,12 +74,12 @@ def _synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
     return sorted(words, key=lambda word: word["start"])
 
 
-def synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
+def synthesize(text: str, voice: str, rate: str, output: Path, **prosody) -> list[dict]:
     if not configured():
         raise PipelineError("Укажите AZURE_SPEECH_KEY и AZURE_SPEECH_REGION")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", __name__, str(output), voice, rate], input=text,
+            [sys.executable, "-m", __name__, str(output), voice, rate, json.dumps(prosody)], input=text,
             capture_output=True, text=True, timeout=120, check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -89,8 +95,8 @@ def synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
 
 if __name__ == "__main__":
     try:
-        output, voice, rate = sys.argv[1:]
-        words = _synthesize(sys.stdin.read(), voice, rate, Path(output))
+        output, voice, rate, options = sys.argv[1:]
+        words = _synthesize(sys.stdin.read(), voice, rate, Path(output), **json.loads(options))
     except Exception as exc:  # noqa: BLE001 - keep SDK errors and credentials out of logs
         reason = str(exc) if isinstance(exc, PipelineError) else f"Azure Speech: {type(exc).__name__}"
         print(json.dumps({"error": reason}))

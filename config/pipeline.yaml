@@ -6,6 +6,9 @@ tts:
     voices:
       uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
       ru: {female: 'ru-RU-Masha:MAI-Voice-2-Flash', male: ru-RU-DmitryNeural}
+    prosody:
+      'ru-RU-Masha:MAI-Voice-2-Flash': {rate: '+5%', style: reflective, style_degree: 0.6}
+      uz-UZ-MadinaNeural: {rate: '+3%', pitch: '-3%'}
   edge:
     voices:
       uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}

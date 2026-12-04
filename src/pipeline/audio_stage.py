@@ -33,8 +33,11 @@ def _synthesize(
     settings = context.snapshot.settings.pipeline.tts
     voice = context.snapshot.brief.voice
     if provider == "azure":
-        return azure.synthesize(text, settings["azure"]["voices"][language][voice],
-                                settings.get("rate", "+8%"), output)
+        azure_settings = settings["azure"]
+        voice_name = azure_settings["voices"][language][voice]
+        prosody = dict(azure_settings.get("prosody", {}).get(voice_name, {}))
+        rate = prosody.pop("rate", settings.get("rate", "+8%"))
+        return azure.synthesize(text, voice_name, rate, output, **prosody)
     if provider == "edge":
         return edge.synthesize(text, settings["edge"]["voices"][language][voice],
                                settings.get("rate", "+8%"), output, cache)

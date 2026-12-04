@@ -176,7 +176,9 @@ def probe(provider: str, directory: Path, gender: str) -> int:
                     )
                 elif provider == "azure":
                     voice = config["azure"]["voices"][lang][gender]
-                    boundaries = len(azure.synthesize(phrase, voice, config["rate"], temp_path))
+                    prosody = dict(config["azure"].get("prosody", {}).get(voice, {}))
+                    rate = prosody.pop("rate", config["rate"])
+                    boundaries = len(azure.synthesize(phrase, voice, rate, temp_path, **prosody))
                 elif provider == "gemini":
                     gemini_voice(lang, temp_path, config, gender)
                 else:
