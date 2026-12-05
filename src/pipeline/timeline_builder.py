@@ -126,8 +126,11 @@ def _prepare_asset(item: dict, public: Path, name: str, kind: str, seconds: floa
                          (width / height) / (stream["width"] / stream["height"]))
     framing = filters(width, height, focus)
     if matte and crop_retention < .72:
-        framing = (f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
-                   f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x{matte.lstrip('#')}")
+        if window and height > width and stream["width"] > stream["height"] and not item.get("preserve_wide"):
+            framing = filters(width, min(height, (width * 5 // 8) * 2), focus)
+        else:
+            framing = f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2"
+        framing += f",pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x{matte.lstrip('#')}"
     elif matte is None and (crop_retention < .72 or stream["width"] < width or stream["height"] < height):
         # Fit the original image over a soft extension when filling the frame would discard
         # most of the subject or require enlarging a narrow, low-resolution crop.
