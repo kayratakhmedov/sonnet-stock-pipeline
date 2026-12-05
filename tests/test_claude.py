@@ -16,6 +16,26 @@ class Answer(BaseModel):
     title: str
 
 
+def sse(message: dict) -> httpx.Response:
+    """Serve a Messages API reply as the server-sent events the client streams."""
+    head = {key: value for key, value in message.items() if key not in {"content", "stop_reason"}}
+    usage = head.pop("usage")
+    events = [{"type": "message_start", "message": {
+        **head, "content": [], "stop_reason": None,
+        "usage": {"input_tokens": usage["input_tokens"], "output_tokens": 1}}}, {"type": "ping"}]
+    for index, block in enumerate(message["content"]):
+        text = block.get("text", "")
+        events.append({"type": "content_block_start", "index": index, "content_block": {**block, "text": ""}})
+        for start in range(0, len(text), 7):
+            events.append({"type": "content_block_delta", "index": index,
+                           "delta": {"type": "text_delta", "text": text[start:start + 7]}})
+        events.append({"type": "content_block_stop", "index": index})
+    events += [{"type": "message_delta", "delta": {"stop_reason": message["stop_reason"], "stop_sequence": None},
+                "usage": {"output_tokens": usage["output_tokens"]}}, {"type": "message_stop"}]
+    body = "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events)
+    return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+
 def test_claude_request_path_usage_and_cache(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     monkeypatch.delenv("PIPELINE_SCHEDULED", raising=False)
@@ -28,8 +48,8 @@ def test_claude_request_path_usage_and_cache(tmp_path, monkeypatch):
         paths.append(request.url.path)
         query = json.loads(request.content)
         assert query["output_config"]["format"]["type"] == "json_schema"
-        assert query["output_config"]["effort"] == "high"
-        return httpx.Response(200, json={
+        assert query["output_config"]["effort"] == "high" and query["stream"] is True
+        return sse({
             "id": "msg-fixture", "usage": {"input_tokens": 100, "output_tokens": 20},
             "model": "claude-opus-5-5", "stop_reason": "end_turn",
             "content": [{"type": "text", "text": '{"title":"Example"}'}],
@@ -60,7 +80,7 @@ def test_truncated_structured_output_is_retried_without_caching(tmp_path, monkey
     def endpoint(request):
         budgets.append(json.loads(request.content)["max_tokens"])
         complete = len(budgets) > 1
-        return httpx.Response(200, json={
+        return sse({
             "id": f"msg-{len(budgets)}", "usage": {"input_tokens": 100, "output_tokens": 20},
             "model": "claude-haiku-5-5", "stop_reason": "end_turn" if complete else "max_tokens",
             "content": [{"type": "text", "text": json.dumps({"title": "Complete" if complete else "Partial"})}],
@@ -118,3 +138,28 @@ def test_research_resumes_paused_turns_and_keeps_verbatim_citations(tmp_path, mo
     assert len(bodies) == 2
     # Two responses: tokens plus four searches at $10 per 1000.
     assert cost.report().total_usd == Decimal(2) * (Decimal("0.004") + Decimal("0.002") + Decimal("0.02"))
+
+
+def test_overloaded_stream_is_retried(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.delenv("PIPELINE_SCHEDULED", raising=False)
+    monkeypatch.setattr("pipeline.llm.client.time.sleep", lambda _: None)
+    settings = load_settings(ROOT).pipeline.llm
+    cost = CostTracker(tmp_path / "cost.json", settings.pricing, warn_prompt_tokens=90_000)
+    cost.initialize()
+    calls = []
+
+    def endpoint(request):
+        calls.append(request)
+        if len(calls) == 1:
+            failure = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+            return httpx.Response(200, text=f"event: error\ndata: {json.dumps(failure)}\n\n",
+                                  headers={"content-type": "text/event-stream"})
+        return sse({"id": "msg-2", "usage": {"input_tokens": 10, "output_tokens": 5}, "model": "claude-opus-5-5",
+                    "stop_reason": "end_turn", "content": [{"type": "text", "text": '{"title":"Готово"}'}]})
+
+    client_class = httpx.Client
+    monkeypatch.setattr("pipeline.llm.client.httpx.Client", lambda *args, **kwargs:
+                        client_class(*args, **kwargs, transport=httpx.MockTransport(endpoint)))
+    assert Claude(settings, cost).ask("qc", "Check", {"x": 1}, Answer).title == "Готово"
+    assert len(calls) == 2

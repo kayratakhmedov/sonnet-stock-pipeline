@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import time
+from collections.abc import Iterable
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, TypeVar
@@ -17,6 +18,51 @@ from ..files import PipelineError, read_json, write_json
 from ..settings import LLMSettings
 
 T = TypeVar("T", bound=BaseModel)
+RETRY_STATUS = {429, 500, 502, 503, 529}
+
+
+class StreamFailure(Exception):
+    def __init__(self, kind: str) -> None:
+        super().__init__(kind)
+        self.retryable = kind in {"overloaded_error", "api_error", "rate_limit_error", "incomplete_stream"}
+
+
+def assemble_stream(lines: Iterable[str]) -> dict:
+    """Rebuild a Messages API response from its server-sent events.
+
+    Only what this client reads is assembled: text with citations, stop reason and usage.
+    Thinking and tool blocks keep their start payload.
+    """
+    message: dict | None = None
+    blocks: dict[int, dict] = {}
+    finished = False
+    for line in lines:
+        if not line.startswith("data:"):
+            continue
+        event = json.loads(line[5:])
+        kind = event.get("type")
+        if kind == "message_start":
+            message = event["message"]
+        elif kind == "content_block_start":
+            blocks[event["index"]] = dict(event["content_block"])
+        elif kind == "content_block_delta":
+            block, delta = blocks[event["index"]], event["delta"]
+            if delta.get("type") == "text_delta":
+                block["text"] = block.get("text", "") + delta["text"]
+            elif delta.get("type") == "citations_delta":
+                block["citations"] = [*(block.get("citations") or []), delta["citation"]]
+        elif kind == "message_delta" and message is not None:
+            message.update({key: value for key, value in event.get("delta", {}).items() if value is not None})
+            usage = {key: value for key, value in (event.get("usage") or {}).items() if value is not None}
+            message["usage"] = {**message.get("usage", {}), **usage}
+        elif kind == "message_stop":
+            finished = True
+        elif kind == "error":
+            raise StreamFailure((event.get("error") or {}).get("type") or "api_error")
+    if message is None or not finished:
+        raise StreamFailure("incomplete_stream")
+    message["content"] = [blocks[index] for index in sorted(blocks)]
+    return message
 
 
 class Claude:
@@ -62,12 +108,12 @@ class Claude:
         cached = directory / f"{role}-{fingerprint}.json"
         if cached.is_file():
             return schema.model_validate(read_json(cached))
+        # Streamed: Opus at high effort can think and write for several minutes, longer than an
+        # HTTP read of a whole non-streamed reply should be trusted to stay open.
         with httpx.Client(base_url="https://api.anthropic.com/v1", headers=self.headers,
-                          timeout=httpx.Timeout(180, connect=15)) as client:
+                          timeout=httpx.Timeout(300, connect=15)) as client:
             for attempt in range(2):
-                response = self._batch(client, params) if self.batch else self._json(
-                    client, "POST", "/messages", json=params,
-                )
+                response = self._batch(client, params) if self.batch else self._stream(client, params)
                 usage = response["usage"]
                 self._record(response, role, model)
                 stop = response.get("stop_reason")
@@ -191,6 +237,34 @@ class Claude:
             raise PipelineError(f"Claude Batch: {result['type']}")
         return result["message"]
 
+    @staticmethod
+    def _stream(client: httpx.Client, params: dict) -> dict:
+        """POST /messages as a server-sent event stream and return the assembled message."""
+        for attempt in range(3):
+            try:
+                with client.stream("POST", "messages", json={**params, "stream": True}) as response:
+                    if response.status_code in RETRY_STATUS and attempt < 2:
+                        delay = response.headers.get("retry-after", "")
+                        response.read()
+                        time.sleep(min(15, int(delay)) if delay.isdigit() else 2 ** attempt)
+                        continue
+                    if response.status_code >= 400:
+                        response.read()
+                        raise PipelineError(f"Ошибка Claude API (HTTP {response.status_code})")
+                    message = assemble_stream(response.iter_lines())
+            except httpx.RequestError as exc:
+                if attempt < 2:
+                    time.sleep(2 ** attempt)
+                    continue
+                raise PipelineError(f"Ошибка соединения с Claude ({type(exc).__name__})") from exc
+            except StreamFailure as exc:
+                if exc.retryable and attempt < 2:
+                    time.sleep(2 ** attempt)
+                    continue
+                raise PipelineError(f"Ошибка Claude API ({exc})") from exc
+            return message
+        raise PipelineError("Claude API недоступен")
+
     def _json(self, client: httpx.Client, method: str, path: str, **kwargs) -> dict:
         return self._request(client, method, path, **kwargs).json()
 
@@ -199,7 +273,7 @@ class Claude:
         for attempt in range(3):
             try:
                 response = client.request(method, path.lstrip("/"), **kwargs)
-                if response.status_code in {429, 500, 502, 503, 529} and attempt < 2:
+                if response.status_code in RETRY_STATUS and attempt < 2:
                     delay = response.headers.get("retry-after", "")
                     time.sleep(min(15, int(delay)) if delay.isdigit() else 2 ** attempt)
                     continue
