@@ -84,9 +84,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sonnet-packages-${{ github.run_number }}
+          # Diagnostics: research, documentary pool, footage choices, audits and API cost,
+          # plus the contact sheets of the footage Claude logged. Media files stay out.
           path: |
             run-data/output
             run-data/batch-summary.json
+            run-data/runs/**/*.json
+            run-data/runs/**/footage/pool/*.jpg
       - if: always() && github.event_name == 'schedule'
         uses: actions/cache/save@v4
         with:
