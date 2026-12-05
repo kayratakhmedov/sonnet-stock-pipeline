@@ -97,7 +97,8 @@ def _cache_audio(
     cache.mkdir(parents=True, exist_ok=True)
     for provider in dict.fromkeys(chain):
         options = {"phrases": phrases} if provider == "azure" and phrases else {}
-        fingerprint = repr((provider, language, context.snapshot.brief.voice, settings, text, options))
+        fingerprint = repr((provider, language, context.snapshot.brief.voice, settings, text, options,
+                            "separate_phrases" if options else None))
         key = sha256(fingerprint.encode()).hexdigest()
         saved, meta = cache / f"{key}.wav", cache / f"{key}.json"
         if saved.is_file() and meta.is_file():

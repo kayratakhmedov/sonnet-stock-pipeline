@@ -28,18 +28,45 @@ def test_azure_production_failure_never_uses_edge(tmp_path, monkeypatch):
     assert not (tmp_path / "audio.wav").exists()
 
 
-def test_delivery_changes_pitch_rate_and_pause_inside_one_azure_request():
+def test_delivery_uses_separate_azure_requests_and_controlled_pause(tmp_path, monkeypatch):
+    sdk = pytest.importorskip("azure.cognitiveservices.speech")
+    monkeypatch.setenv("AZURE_SPEECH_KEY", "fixture")
+    monkeypatch.setenv("AZURE_SPEECH_REGION", "westeurope")
     voice = "ru-RU-Masha:MAI-Voice-2-Flash"
     settings = {"azure": {"prosody": {voice: {"rate": "+2%"}},
                           "delivery_styles": {voice: {"reassuring": "caringempathy"}}}}
     phrases = azure_delivery(settings, voice,
                              ["Факт.", "Что делать?"], ["informative", "reassuring"])
-    document = ElementTree.fromstring(azure._ssml("", voice, "+0%", phrases=phrases))
-    neutral, reassuring = document.findall(".//{*}prosody")
+    requests = []
+    wav = BytesIO()
+    rate = azure.SAMPLE_RATE
+    with wave.open(wav, "wb") as audio:
+        audio.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        audio.writeframes(b"\x11\x1f" * (rate // 2) + bytes(2 * rate))
+
+    class SpeechSynthesizer:
+        def __init__(self, **_kwargs):
+            self.synthesis_word_boundary = SimpleNamespace(connect=lambda _callback: None)
+
+        def speak_ssml_async(self, ssml):
+            requests.append(ElementTree.fromstring(ssml))
+            return SimpleNamespace(get=lambda: SimpleNamespace(
+                reason=sdk.ResultReason.SynthesizingAudioCompleted, audio_data=wav.getvalue(),
+            ))
+
+    monkeypatch.setattr(sdk, "SpeechSynthesizer", SpeechSynthesizer)
+    output = tmp_path / "azure.wav"
+    assert azure._synthesize("", voice, "+0%", output, phrases=phrases) == []
+    clean, styled = requests
+    neutral, reassuring = clean.find(".//{*}prosody"), styled.find(".//{*}prosody")
     assert neutral.attrib == {"rate": "+2%", "pitch": "+0%"}
     assert reassuring.attrib == {"rate": "-2%", "pitch": "-1%"}
-    assert document.find(".//{*}express-as").attrib == {"style": "caringempathy"}
-    assert document.find(".//{*}break").get("time") == "150ms"
+    assert styled.find(".//{*}express-as").attrib == {"style": "caringempathy"}
+    with wave.open(str(output), "rb") as audio:
+        assert audio.getnframes() / rate == pytest.approx(1.19)
+    unexpected = b"\x11\x1f" * (rate // 2) + bytes(4 * rate) + b"\x11\x1f" * (rate // 2)
+    with pytest.raises(PipelineError, match="неожиданную паузу"):
+        azure._trim_phrase(unexpected, authored_pause=False)
 
 
 def test_azure_ssml_keeps_pitch_and_supported_voice_style_separate():
