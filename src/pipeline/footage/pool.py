@@ -201,8 +201,9 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
     work.mkdir(parents=True, exist_ok=True)
     limit = int(settings.get("max_sources", 8))
     prepared = []
+    # A few spare candidates replace sources that turn out private, too long or low resolution.
     with ThreadPoolExecutor(max_workers=3) as pool:
-        jobs = [(asset, pool.submit(_prepare, asset, cache, settings, work)) for asset in candidates[:limit * 2]]
+        jobs = [(asset, pool.submit(_prepare, asset, cache, settings, work)) for asset in candidates[:limit + 4]]
         for asset, job in jobs:
             if len(prepared) >= limit:
                 job.cancel()
