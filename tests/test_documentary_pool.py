@@ -1,0 +1,123 @@
+import stat
+from pathlib import Path
+from types import SimpleNamespace
+
+from PIL import Image
+
+from pipeline.footage.base import Asset
+from pipeline.footage.pool import assign, contact_sheet, detect_shots, shots_needed
+from pipeline.footage_stage import Rating, select_footage
+from pipeline.llm.schemas import Scene, Script, Version
+from pipeline.media import ffmpeg
+
+
+def _clip(path: Path) -> Path:
+    colours = ["white", "black", "gray"]  # distinct brightness, as at real cuts
+    inputs = []
+    for colour in colours:
+        inputs += ["-f", "lavfi", "-i", f"color={colour}:s=640x360:d=3:r=25"]
+    ffmpeg("-loglevel", "error", *inputs, "-filter_complex", "[0][1][2]concat=n=3:v=1[v]", "-map", "[v]",
+           "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path))
+    return path
+
+
+def test_detect_shots_splits_at_camera_cuts_and_keeps_away_from_them(tmp_path):
+    path = _clip(tmp_path / "report.mp4")
+    shots = detect_shots(path, 9.0)
+    assert len(shots) == 3
+    for (left, right), cut in zip(shots, (0, 3, 6), strict=True):
+        assert cut + .25 <= left < right <= cut + 2.75
+    sheet = contact_sheet(path, shots, tmp_path / "sheet.jpg")
+    with Image.open(sheet) as image:
+        assert image.width == 6 * 240 and image.height == 135 + 18
+
+
+def _source(asset_id: str, shots: list[dict]) -> dict:
+    asset = Asset(provider="youtube", id=asset_id, page=f"https://www.youtube.com/watch?v={asset_id}",
+                  download=f"https://www.youtube.com/watch?v={asset_id}", license_url="", author="UzA",
+                  tags="Toshkent metro", source_type="extractor")
+    return {"asset": asset.model_dump(), "path": f"/cache/{asset_id}.mp4", "shots": [
+        {"window": [i * 4 + .3, i * 4 + 3.7], "shot": i, "focus_x": .5, "has_identifiable_people": False,
+         "shows": "Train arrives", "issues": [], "framing": "wide", "relevance": 8, "quality": 7, "scenes": [1],
+         **shot} for i, shot in enumerate(shots)]}
+
+
+def test_assign_uses_the_best_unused_shots_and_varies_framing():
+    pool = {"sources": [
+        _source("aaaaaaaaaaa", [{"relevance": 10}, {"relevance": 9}, {"framing": "close", "relevance": 8},
+                                {"issues": ["burned_in_text"], "relevance": 10},
+                                {"issues": ["talking_head"], "relevance": 7},
+                                {"quality": 3}, {"scenes": [2], "relevance": 6}]),
+        _source("bbbbbbbbbbb", [{"scenes": [2], "relevance": 9}]),
+    ]}
+    used = {"youtube:aaaaaaaaaaa@0.30"}
+    chosen = assign(pool, {1: 3, 2: 2}, {"min_relevance": 6, "min_quality": 5}, used, [1, 2])
+    first = chosen[1]
+    assert [item["credit"]["id"] for item in first] == ["aaaaaaaaaaa@4.30", "aaaaaaaaaaa@8.30"]
+    assert [item["framing"] for item in first] == ["wide", "close"]
+    assert all(item["documentary"] and item["source_window"] for item in first)
+    assert [item["credit"]["id"] for item in chosen[2]] == ["bbbbbbbbbbb@0.30", "aaaaaaaaaaa@24.30"]
+    assert "youtube:bbbbbbbbbbb@0.30" in used
+
+
+def test_shot_count_follows_the_longer_spoken_version():
+    scenes = [Scene(voiceover="Короткая фраза.", on_screen_text="Факт", visual_intent="Street"),
+              Scene(voiceover="Очень длинная реплика " * 6, on_screen_text="Факт", visual_intent="Street")]
+    script = Script(category="policy", category_reason="r", duration_sec=30, duration_reason="r", versions=[
+        Version(language="ru", hook_options=["Один", "Два", "Три"], scenes=scenes * 2, cta="Действие",
+                title="Заголовок", description="Описание", hashtags=[]),
+    ])
+    needs = shots_needed(script, 2.6)
+    assert needs[1] == 1 and needs[2] >= 3
+
+
+def test_documentary_shots_lead_and_stock_only_tops_up(tmp_path, monkeypatch):
+    scene = SimpleNamespace(visual_mode="footage", voiceover="Длинная реплика о новом метро " * 4)
+    script = SimpleNamespace(category="policy", versions=[SimpleNamespace(language="ru", scenes=[scene])])
+    config = SimpleNamespace(llm=SimpleNamespace(provider="anthropic"), license_guard={}, editing=None,
+                             footage={"providers": ["pixabay"], "clip_preselection": False, "shot_seconds": 2.6,
+                                      "web": {"enabled": True}})
+    context = SimpleNamespace(snapshot=SimpleNamespace(settings=SimpleNamespace(pipeline=config)),
+                              run_dir=tmp_path / "runs/id", cost=None, report=lambda *_: None,
+                              results={"shot_plan": {"scenes": [{"queries": ["metro train", "subway"],
+                                                                 "description": "Metro train"}]}})
+    pool = {"sources": [_source("aaaaaaaaaaa", [{}])], "issues": []}
+    clips = [Asset(provider="pixabay", id=str(i), page="p", download="d", license_url="l") for i in range(3)]
+
+    def rate(*args, **kwargs):
+        return [(Rating(index=i, score=9, craft_score=9, shows_required_action=True, quality_issues=[],
+                        has_identifiable_people=False, has_logos=False, has_text=False, watermark=False,
+                        framing=("close", "medium", "wide")[i], focus_x=.5, reason="Train"),
+                 clip, tmp_path / f"{clip.id}.mp4") for i, clip in enumerate(args[2])]
+
+    photos = []
+    monkeypatch.setenv("PIXABAY_API_KEY", "fixture")
+    monkeypatch.setattr("pipeline.footage_stage.Claude", lambda *_: None)
+    monkeypatch.setattr("pipeline.footage_stage.audited_script", lambda *_: script)
+    monkeypatch.setattr("pipeline.footage_stage.build_pool", lambda *_: pool)
+    monkeypatch.setattr("pipeline.footage_stage._pooled",
+                        lambda *args, photo: photos.append(photo) or ([] if photo else clips))
+    monkeypatch.setattr("pipeline.footage_stage._rank_batch", rate)
+    result = select_footage(context, tmp_path)
+    row, = result["scenes"]
+    assert row["items"][0]["documentary"] and row["items"][0]["credit"]["provider"] == "youtube"
+    assert all(item["credit"]["provider"] == "pixabay" for item in row["items"][1:])
+    assert len(row["items"]) >= 3 and row["reason"] == "documentary_video_and_stock_selected"
+    assert photos == [False]
+    assert result["documentary"]["shots"] == 1
+
+
+def test_yt_dlp_uses_cookies_and_proxy_from_secrets(monkeypatch):
+    from pipeline.footage import web
+
+    web._cookie_file.cache_clear()
+    monkeypatch.delenv("YTDLP_COOKIES_FILE", raising=False)
+    monkeypatch.setenv("YTDLP_COOKIES", "# Netscape HTTP Cookie File")
+    monkeypatch.setenv("YTDLP_PROXY", "http://proxy.example:8080")
+    options = web.access_options()
+    cookies = Path(options[options.index("--cookies") + 1])
+    assert cookies.read_text().startswith("# Netscape")
+    assert stat.S_IMODE(cookies.stat().st_mode) == 0o600
+    assert options[-2:] == ["--proxy", "http://proxy.example:8080"]
+    cookies.unlink()
+    web._cookie_file.cache_clear()

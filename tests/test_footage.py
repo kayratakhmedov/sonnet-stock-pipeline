@@ -42,8 +42,8 @@ def test_malformed_stock_payload_does_not_block_other_providers(tmp_path, monkey
 
 
 def test_weak_but_relevant_stock_is_rejected_before_trying_photos(tmp_path, monkeypatch):
-    scene = SimpleNamespace(visual_mode="footage")
-    script = SimpleNamespace(category="social", versions=[SimpleNamespace(scenes=[scene])])
+    scene = SimpleNamespace(visual_mode="footage", voiceover="Проверьте, кто звонит.")
+    script = SimpleNamespace(category="social", versions=[SimpleNamespace(language="ru", scenes=[scene])])
     config = SimpleNamespace(llm=SimpleNamespace(provider="anthropic"),
                              footage={"providers": ["pixabay"], "clip_preselection": False},
                              license_guard={"enabled": True})

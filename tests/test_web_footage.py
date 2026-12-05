@@ -41,10 +41,10 @@ def test_telegram_needs_an_actual_file_in_public_embed(monkeypatch):
 
 
 def test_verified_web_excerpt_wins_and_is_used_for_the_actual_cut(tmp_path, monkeypatch):
-    settings = SimpleNamespace(footage={"providers": [], "web": {"enabled": True}},
+    settings = SimpleNamespace(footage={"providers": [], "web": {"enabled": True, "per_scene_search": True}},
                                llm=SimpleNamespace(provider="anthropic"), license_guard={}, editing=None)
-    story = SimpleNamespace(category="policy", versions=[SimpleNamespace(scenes=[
-        SimpleNamespace(visual_mode="footage"),
+    story = SimpleNamespace(category="policy", versions=[SimpleNamespace(language="uz", scenes=[
+        SimpleNamespace(visual_mode="footage", voiceover="Yangi koʻprik ochildi."),
     ])])
     context = SimpleNamespace(snapshot=SimpleNamespace(settings=SimpleNamespace(pipeline=settings)),
                               run_dir=tmp_path / "runs/test", cost=None, report=lambda *_: None,
@@ -60,6 +60,7 @@ def test_verified_web_excerpt_wins_and_is_used_for_the_actual_cut(tmp_path, monk
     monkeypatch.setattr("pipeline.footage_stage.Claude", lambda *_: None)
     monkeypatch.setattr("pipeline.footage_stage.audited_script", lambda *_: story)
     monkeypatch.setattr("pipeline.footage_stage.discover", lambda *_: ([asset], []))
+    monkeypatch.setattr("pipeline.footage_stage.build_pool", lambda *_: {"sources": [], "issues": []})
     monkeypatch.setattr("pipeline.footage_stage._rank_batch",
                         lambda *_, **_kwargs: [(rating, asset, tmp_path / "source.mp4")])
     scene, = select_footage(context, tmp_path)["scenes"]

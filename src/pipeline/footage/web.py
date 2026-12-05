@@ -9,9 +9,10 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from hashlib import sha256
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 import httpx
@@ -119,10 +120,32 @@ def media_from_page(page: str, *, title: str = "", author: str = "", description
     return list(result.values())[:4]
 
 
+@cache
+def _cookie_file() -> str | None:
+    """Cookies for platforms that challenge data-centre IPs: a file path or the file's text."""
+    if path := os.getenv("YTDLP_COOKIES_FILE", ""):
+        return path if Path(path).is_file() else None
+    if text := os.getenv("YTDLP_COOKIES", ""):
+        target = Path(gettempdir()) / f"ytdlp-cookies-{os.getpid()}.txt"
+        target.touch(mode=0o600, exist_ok=True)
+        target.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        return str(target)
+    return None
+
+
+def access_options() -> list[str]:
+    options = []
+    if cookies := _cookie_file():
+        options += ["--cookies", cookies]
+    if proxy := os.getenv("YTDLP_PROXY", ""):
+        options += ["--proxy", proxy]
+    return options
+
+
 def _yt_dlp(*args: str, timeout: int) -> str:
     command = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-plugin-dirs", "--no-cache-dir",
-               "--quiet", "--no-progress", "--socket-timeout", "10", "--retries", "0", "--no-playlist",
-               "--js-runtimes", "node", *args]
+               "--quiet", "--no-progress", "--socket-timeout", "10", "--retries", "1", "--no-playlist",
+               "--js-runtimes", "node", *access_options(), *args]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -138,9 +161,9 @@ def _yt_dlp(*args: str, timeout: int) -> str:
     return result.stdout
 
 
-def _youtube_search(query: str) -> list[dict]:
+def _youtube_search(query: str, count: int = 8) -> list[dict]:
     output = _yt_dlp("--use-extractors", "youtube:search,youtube", "--flat-playlist", "--dump-single-json",
-                     "--", f"ytsearch5:{query}", timeout=25)
+                     "--", f"ytsearch{count}:{query}", timeout=30)
     entries = json.loads(output).get("entries", [])
     return [{"url": f"https://www.youtube.com/watch?v={entry['id']}", "title": entry.get("title", ""),
              "description": entry.get("description") or "", "author": entry.get("channel") or ""}
@@ -219,9 +242,10 @@ def discover(query: str, pages: list[str], cache: Path, settings: dict) -> tuple
     return list(found.values()), list(dict.fromkeys(issues))
 
 
-def acquire(asset: Asset, cache: Path) -> Path:
+def acquire(asset: Asset, cache: Path, *, max_seconds: float = MAX_VIDEO_SECONDS,
+            max_bytes: int = MAX_VIDEO_BYTES) -> Path:
     if asset.source_type == "file":
-        path = download(asset.download, cache, ".web-video", max_bytes=MAX_VIDEO_BYTES, redirects=4)
+        path = download(asset.download, cache, ".web-video", max_bytes=max_bytes, redirects=4)
     else:
         social = social_page(asset.download)
         if not social or social[0] not in {"youtube", "instagram"}:
@@ -233,18 +257,19 @@ def acquire(asset: Asset, cache: Path) -> Path:
         if not path.is_file():
             with TemporaryDirectory(dir=cache) as directory:
                 work = Path(directory)
-                _yt_dlp("--use-extractors", platform, "--no-part", "--max-filesize", "100M",
-                        "--match-filters", f"!is_live & duration <=? {MAX_VIDEO_SECONDS}",
+                _yt_dlp("--use-extractors", platform, "--no-part", "--max-filesize", str(max_bytes),
+                        "--match-filters", f"!is_live & duration <=? {int(max_seconds)}",
                         "-f", "bv[height<=1920]/b[height<=1920]", "-S", "res:1080,ext:mp4", "--write-info-json",
-                        "-o", str(work / "source.%(ext)s"), "--", canonical, timeout=95)
+                        "-o", str(work / "source.%(ext)s"), "--", canonical, timeout=240)
                 result = next((f for f in work.glob("source.*") if f.suffix in {".mp4", ".mkv", ".webm"}
-                               and f.stat().st_size <= MAX_VIDEO_BYTES), None)
+                               and f.stat().st_size <= max_bytes), None)
                 if not result:
                     raise PipelineError("Источник не предоставил файл подходящего размера")
                 if (info := work / "source.info.json").is_file():
                     data = read_json(info)
                     write_json(path.with_suffix(".json"), {field: str(data.get(field) or "")[:limit]
-                               for field, limit in (("uploader", 160), ("title", 250), ("description", 550))})
+                               for field, limit in (("uploader", 160), ("title", 250), ("description", 550),
+                                                    ("upload_date", 8))})
                 shutil.move(result, path)
     with path.open("rb") as handle:
         signature = handle.read(12)
@@ -258,5 +283,7 @@ def identified_asset(asset: Asset, path: Path) -> Asset:
     if asset.source_type != "extractor" or not info.is_file():
         return asset
     data = read_json(info)
-    tags = " ".join(part for part in (asset.tags, data["title"], data["description"]) if part)
+    uploaded = data.get("upload_date", "")
+    published = f"Published {uploaded[:4]}-{uploaded[4:6]}-{uploaded[6:]}." if len(uploaded) == 8 else ""
+    tags = " ".join(part for part in (asset.tags, data["title"], published, data["description"]) if part)
     return asset.model_copy(update={"tags": tags, "author": asset.author or data["uploader"]})

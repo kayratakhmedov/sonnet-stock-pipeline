@@ -122,12 +122,18 @@ footage:
     enabled: true
     max_candidates: 6
     official_domain: gov.uz
-    # Topic-level documentary pool: public videos found once per run, split into shots.
+    # Topic-level documentary pool: public videos about the story are found once per run,
+    # split into camera shots and logged by Claude; scenes are cut from the best logged shots.
     max_sources: 8
-    max_source_seconds: 1500
+    max_source_seconds: 900
+    max_source_mb: 400
+    shots_per_source: 36
     min_relevance: 6
     min_quality: 5
+    # The older one-search-per-scene lane; editor replacements still use it.
     per_scene_search: false
+  # Target length of one shot; long scenes get up to max_shots_per_scene cuts.
+  max_shots_per_scene: 4
   shot_seconds: 2.6
   min_score: 8
   min_craft_score: 8
