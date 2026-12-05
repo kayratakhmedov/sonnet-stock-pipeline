@@ -42,29 +42,37 @@ storage:
   home: null
 
 llm:
+  # Writing, research and editorial judgement decide the quality of the video, so they run on
+  # the strongest model. Haiku stays priced below for cheap experiments via --config overrides.
   models:
-    script_writer: claude-haiku-5-5
-    fact_guard: claude-haiku-5-5
-    script_audit: claude-haiku-5-5
-    shot_planner: claude-haiku-5-5
-    clip_ranker: claude-haiku-5-5
-    editor_review: claude-haiku-5-5
-    qc: claude-haiku-5-5
-    final_audit: claude-haiku-5-5
+    research: claude-opus-5-5
+    script_writer: claude-opus-5-5
+    fact_guard: claude-opus-5-5
+    script_audit: claude-opus-5-5
+    shot_planner: claude-opus-5-5
+    clip_ranker: claude-opus-5-5
+    footage_logger: claude-opus-5-5
+    editor_review: claude-opus-5-5
+    qc: claude-opus-5-5
+    final_audit: claude-opus-5-5
   effort:
+    research: high
     script_writer: high
     fact_guard: high
     script_audit: high
-    shot_planner: high
-    clip_ranker: high
+    shot_planner: medium
+    clip_ranker: medium
+    footage_logger: medium
     editor_review: high
-    qc: high
+    qc: medium
     final_audit: high
   output_tokens:
-    script_writer: 24576
+    research: 16384
+    script_writer: 32768
     fact_guard: 24576
     script_audit: 24576
     clip_ranker: 16384
+    footage_logger: 16384
     editor_review: 16384
     final_audit: 16384
   warn_prompt_tokens: 90000
@@ -87,6 +95,20 @@ llm:
         cache_write_1h: "1.00"
         cache_read: "0.05"
       batch_multiplier: "0.5"
+    claude-opus-5-5:
+      standard:
+        input: "4.00"
+        output: "20.00"
+        cache_write_5m: "5.00"
+        cache_write_1h: "8.00"
+        cache_read: "0.20"
+      batch_multiplier: "0.5"
+
+research:
+  # Server-side web search finds current context and public videos on the topic.
+  enabled: true
+  max_searches: 8
+  max_fetches: 4
 
 footage:
   providers: [pexels, pixabay, coverr, commons]
@@ -94,6 +116,13 @@ footage:
     enabled: true
     max_candidates: 6
     official_domain: gov.uz
+    # Topic-level documentary pool: public videos found once per run, split into shots.
+    max_sources: 8
+    max_source_seconds: 1500
+    min_relevance: 6
+    min_quality: 5
+    per_scene_search: false
+  shot_seconds: 2.6
   min_score: 8
   min_craft_score: 8
   minimum_media_fraction: 0.65

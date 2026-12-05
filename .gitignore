@@ -12,3 +12,4 @@ cache/
 output/
 vendor_reference/
 renderer/public/run-media/
+.cache/

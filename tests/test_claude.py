@@ -31,7 +31,7 @@ def test_claude_request_path_usage_and_cache(tmp_path, monkeypatch):
         assert query["output_config"]["effort"] == "high"
         return httpx.Response(200, json={
             "id": "msg-fixture", "usage": {"input_tokens": 100, "output_tokens": 20},
-            "model": "claude-haiku-5-5", "stop_reason": "end_turn",
+            "model": "claude-opus-5-5", "stop_reason": "end_turn",
             "content": [{"type": "text", "text": '{"title":"Example"}'}],
         })
 
@@ -45,7 +45,8 @@ def test_claude_request_path_usage_and_cache(tmp_path, monkeypatch):
     assert client.ask("script_writer", "Write", {"subject": "demo"}, Answer).title == "Example"
     assert client.ask("script_writer", "Write", {"subject": "demo"}, Answer).title == "Example"
     assert paths == ["/v1/messages"]
-    assert cost.report().total_usd == Decimal("0.00002")
+    # Opus 5.5: 100 input tokens at $4/M and 20 output tokens at $20/M.
+    assert cost.report().total_usd == Decimal("0.0008")
 
 
 def test_truncated_structured_output_is_retried_without_caching(tmp_path, monkeypatch):
@@ -73,3 +74,47 @@ def test_truncated_structured_output_is_retried_without_caching(tmp_path, monkey
     assert client.ask(*args).title == "Complete"
     assert client.ask(*args).title == "Complete"
     assert budgets == [24576, 49152]
+
+
+def test_research_resumes_paused_turns_and_keeps_verbatim_citations(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    settings = load_settings(ROOT).pipeline.llm
+    cost = CostTracker(tmp_path / "cost.json", settings.pricing, warn_prompt_tokens=90_000)
+    cost.initialize()
+    bodies = []
+
+    def endpoint(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        assert {tool["name"] for tool in body["tools"]} == {"web_search", "web_fetch"}
+        assert "output_config" not in body or "format" not in body["output_config"]
+        usage = {"input_tokens": 1000, "output_tokens": 100, "server_tool_use": {"web_search_requests": 2}}
+        if len(bodies) == 1:
+            return httpx.Response(200, json={
+                "id": "msg-1", "usage": usage, "stop_reason": "pause_turn", "container": {"id": "ctr-1"},
+                "content": [{"type": "server_tool_use", "id": "srv-1", "name": "web_search", "input": {"query": "x"}},
+                            {"type": "web_search_tool_result", "tool_use_id": "srv-1", "content": [
+                                {"type": "web_search_result", "url": "https://kun.uz/news/1", "title": "News",
+                                 "page_age": "2 days ago", "encrypted_content": "..."}]}],
+            })
+        assert body["messages"][-1]["role"] == "assistant" and body["container"] == "ctr-1"
+        return httpx.Response(200, json={
+            "id": "msg-2", "usage": usage, "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": "Bridge opened on 3 May.", "citations": [
+                {"type": "web_search_result_location", "url": "https://kun.uz/news/1", "title": "News",
+                 "cited_text": "The bridge opened on 3 May 2026.", "encrypted_index": "..."}]}],
+        })
+
+    client_class = httpx.Client
+    monkeypatch.setattr("pipeline.llm.client.httpx.Client", lambda *args, **kwargs:
+                        client_class(*args, **kwargs, transport=httpx.MockTransport(endpoint)))
+    client = Claude(settings, cost)
+    result = client.research("research", "Research", {"task": "bridge"})
+    assert result["text"] == "Bridge opened on 3 May."
+    assert result["citations"] == [{"url": "https://kun.uz/news/1", "title": "News",
+                                    "cited_text": "The bridge opened on 3 May 2026."}]
+    assert result["sources"][0]["page_age"] == "2 days ago"
+    assert client.research("research", "Research", {"task": "bridge"}) == result
+    assert len(bodies) == 2
+    # Two responses: tokens plus four searches at $10 per 1000.
+    assert cost.report().total_usd == Decimal(2) * (Decimal("0.004") + Decimal("0.002") + Decimal("0.02"))

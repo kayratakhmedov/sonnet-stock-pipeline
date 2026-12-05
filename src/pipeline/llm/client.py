@@ -69,18 +69,7 @@ class Claude:
                     client, "POST", "/messages", json=params,
                 )
                 usage = response["usage"]
-                writes = usage.get("cache_creation") or {}
-                self.cost.record(
-                    request_id=response["id"], role=role, model=model, batch=self.batch,
-                    usage=TokenUsage(
-                        input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
-                        cache_creation_5m_input_tokens=writes.get(
-                            "ephemeral_5m_input_tokens", usage.get("cache_creation_input_tokens", 0),
-                        ),
-                        cache_creation_1h_input_tokens=writes.get("ephemeral_1h_input_tokens", 0),
-                        cache_read_input_tokens=usage.get("cache_read_input_tokens", 0),
-                    ),
-                )
+                self._record(response, role, model)
                 stop = response.get("stop_reason")
                 write_json(directory / f"{role}-{fingerprint}.{attempt + 1}.request.json", {
                     "id": response["id"], "requested_model": model, "returned_model": response.get("model"),
@@ -100,6 +89,90 @@ class Claude:
             return result
         except (StopIteration, ValidationError) as exc:
             raise PipelineError(f"Claude вернул некорректный JSON для роли {role}") from exc
+
+    def _record(self, response: dict, role: str, model: str, *, batch: bool | None = None) -> None:
+        usage = response["usage"]
+        writes = usage.get("cache_creation") or {}
+        server = usage.get("server_tool_use") or {}
+        self.cost.record(
+            request_id=response["id"], role=role, model=model,
+            batch=self.batch if batch is None else batch,
+            usage=TokenUsage(
+                input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
+                cache_creation_5m_input_tokens=writes.get(
+                    "ephemeral_5m_input_tokens", usage.get("cache_creation_input_tokens", 0),
+                ),
+                cache_creation_1h_input_tokens=writes.get("ephemeral_1h_input_tokens", 0),
+                cache_read_input_tokens=usage.get("cache_read_input_tokens", 0),
+                web_search_requests=int(server.get("web_search_requests") or 0),
+            ),
+        )
+
+    def research(
+        self, role: str, instruction: str, payload: Any, *, max_searches: int = 8, max_fetches: int = 4,
+    ) -> dict:
+        """Run one web-research turn with server-side search and fetch.
+
+        Returns the report text, the URLs Claude saw, and the verbatim cited passages. Cited
+        passages come from the API's citation blocks, so they can serve as checkable evidence.
+        """
+        model = self.settings.models[role]
+        if model not in self.settings.pricing:
+            raise PipelineError(f"Укажите тариф для модели {model}")
+        tools = [{"type": "web_search_20260318", "name": "web_search", "max_uses": max_searches}]
+        if max_fetches:
+            tools.append({"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": max_fetches})
+        params: dict[str, Any] = {
+            "model": model, "max_tokens": self.settings.output_tokens.get(role, 16384),
+            "system": [{"type": "text", "text": instruction, "cache_control": {"type": "ephemeral"}}],
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": json.dumps(payload, ensure_ascii=False)},
+            ]}],
+            "tools": tools,
+        }
+        if effort := self.settings.effort.get(role):
+            params["output_config"] = {"effort": effort}
+        fingerprint = sha256(json.dumps(params, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        directory = self.cost.path.parent / "llm-cache"
+        directory.mkdir(exist_ok=True)
+        cached = directory / f"{role}-{fingerprint}.research.json"
+        if cached.is_file():
+            return read_json(cached)
+        texts: list[str] = []
+        sources: dict[str, dict] = {}
+        citations: list[dict] = []
+        with httpx.Client(base_url="https://api.anthropic.com/v1", headers=self.headers,
+                          timeout=httpx.Timeout(600, connect=15)) as client:
+            for _ in range(5):
+                response = self._json(client, "POST", "/messages", json=params)
+                self._record(response, role, model, batch=False)
+                for block in response.get("content", []):
+                    kind = block.get("type")
+                    if kind == "text":
+                        texts.append(block.get("text", ""))
+                        for cite in block.get("citations") or []:
+                            if cite.get("url") and cite.get("cited_text"):
+                                citations.append({"url": cite["url"], "title": cite.get("title") or "",
+                                                  "cited_text": cite["cited_text"]})
+                    elif kind == "web_search_tool_result" and isinstance(block.get("content"), list):
+                        for hit in block["content"]:
+                            if hit.get("url"):
+                                sources.setdefault(hit["url"], {"url": hit["url"], "title": hit.get("title") or "",
+                                                                "page_age": hit.get("page_age") or ""})
+                if container := response.get("container"):
+                    params["container"] = container.get("id") if isinstance(container, dict) else container
+                if response.get("stop_reason") != "pause_turn":
+                    break
+                # Resume the server-side loop with the unchanged assistant turn.
+                params["messages"] = [*params["messages"],
+                                      {"role": "assistant", "content": response["content"]}]
+            stop = response.get("stop_reason")
+            if stop not in {"end_turn", "max_tokens"} or not "".join(texts).strip():
+                raise PipelineError(f"Claude не завершил исследование ({stop or 'нет причины остановки'})")
+        unique = list({(c["url"], c["cited_text"]): c for c in citations}.values())
+        result = {"text": "".join(texts).strip(), "sources": list(sources.values()), "citations": unique}
+        write_json(cached, result)
+        return result
 
     def _batch(self, client: httpx.Client, params: dict) -> dict:
         batch = self._json(client, "POST", "/messages/batches", json={

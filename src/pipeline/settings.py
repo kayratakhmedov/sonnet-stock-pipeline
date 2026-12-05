@@ -43,8 +43,10 @@ class PipelineSettings(BaseModel):
 
     storage: StorageSettings = Field(default_factory=StorageSettings)
     llm: LLMSettings
+    research: dict[str, JsonValue] = Field(default_factory=dict)
     footage: dict[str, JsonValue] = Field(default_factory=dict)
     tts: dict[str, JsonValue] = Field(default_factory=dict)
+    editorial: dict[str, JsonValue] = Field(default_factory=dict)
     editing: EditingSettings | None = None
     license_guard: dict[str, JsonValue] = Field(default_factory=dict)
     output: dict[str, JsonValue] = Field(default_factory=dict)

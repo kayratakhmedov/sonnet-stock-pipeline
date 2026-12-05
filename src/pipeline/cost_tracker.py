@@ -21,6 +21,7 @@ class TokenUsage(BaseModel):
     cache_creation_5m_input_tokens: Tokens = 0
     cache_creation_1h_input_tokens: Tokens = 0
     cache_read_input_tokens: Tokens = 0
+    web_search_requests: Tokens = 0
 
     @property
     def prompt_tokens(self) -> int:
@@ -51,6 +52,8 @@ class TokenRates(BaseModel):
 
 class ModelPricing(BaseModel):
     standard: TokenRates
+    # Server-side web search is billed per request, independently of tokens.
+    web_search_per_1000: USD = Decimal(10)
     batch_multiplier: Annotated[Decimal, Field(gt=0, le=1)] = Decimal("0.5")
     long_prompt_over_tokens: Annotated[int, Field(gt=0)] | None = None
     long_prompt: TokenRates | None = None
@@ -66,7 +69,8 @@ class ModelPricing(BaseModel):
         if self.long_prompt_over_tokens and usage.prompt_tokens > self.long_prompt_over_tokens:
             rates = self.long_prompt or rates
         multiplier = self.batch_multiplier if batch else Decimal(1)
-        return rates.price(usage) * multiplier
+        searches = self.web_search_per_1000 * usage.web_search_requests / Decimal(1000)
+        return rates.price(usage) * multiplier + searches
 
 
 class APICall(BaseModel):
