@@ -125,7 +125,9 @@ def _result(manifest: dict | None, language: str) -> tuple:
             labels = (("Video", "Foto", "Grafika") if language == "uz"
                       else ("Видео", "Фото", "Графика"))
             lines.append(" · ".join(f"{label} {coverage['frames'][kind] / 30:.1f} с"
-                                    for label, kind in zip(labels, ("video", "photo", "graphics"), strict=True)))
+                                    for label, kind in zip(labels, ("video", "photo", "graphics"), strict=True))
+                         + f" · {'Xronika' if language == 'uz' else 'Хроника'} "
+                           f"{coverage.get('documentary_frames', 0) / 30:.1f} с")
             if metadata["final_audit"].get("mode") == "fixture":
                 lines.append("Claude tekshiruvi bajarilmadi" if language == "uz" else "Редакторский аудит Claude не запускался")
             if issues := metadata["final_audit"].get("issues"):

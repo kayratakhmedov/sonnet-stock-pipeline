@@ -139,3 +139,19 @@ def test_reviewer_quote_slips_get_a_second_review_instead_of_a_rewrite(tmp_path,
     assert result["audit"]["status"] == "pass"
     assert len(calls) == 2 and calls[0] == [] and any("точная цитата" in item for item in calls[1])
     assert result["audit"]["selected"] == {"ru": 1}
+
+
+def test_stock_phrases_are_flagged_in_both_languages(tmp_path):
+    from pipeline.script_writer import cliche_issues
+
+    script = _fixture(_context(tmp_path))
+    ru = script.versions[0]
+    ru.scenes[1].voiceover = "Важно отметить: данная мера осуществляется поэтапно."
+    ru.cta = "Подайте заявку на my.gov.uz до 1 марта."
+    issues = cliche_issues(script)
+    assert issues == ["RU сцена 2: убрать штамп «важно отметить», сказать конкретно"]
+    ru.scenes[1].voiceover = "С марта заявку подают только онлайн. Данные проверят за три дня."
+    assert cliche_issues(script) == []
+    uz = ru.model_copy(update={"language": "uz", "title": "Shuni ta'kidlash kerakki, ariza onlayn"})
+    script.versions.append(uz)
+    assert cliche_issues(script) == ["UZ заголовок: убрать штамп «shuni taʼkidlash kerak», сказать конкретно"]

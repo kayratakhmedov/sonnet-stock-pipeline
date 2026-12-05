@@ -32,3 +32,59 @@ anchors:
     3: Literal translation, bureaucratic filler or phrasing nobody would say aloud.
     6: Clear wording with occasional imported syntax or stiff phrasing.
     9: Natural spoken sentences with the terminology people in Uzbekistan actually use.
+# Phrases that make a script sound machine-written or like a press release. Found in a title,
+# hook, call to action, narration or caption they count as a defect and trigger a rewrite.
+# Matching ignores case, punctuation and apostrophes; an entry may be a word stem.
+cliches:
+  ru:
+    - в современном мире
+    - в наше время
+    - на сегодняшний день
+    - важно отметить
+    - стоит отметить
+    - следует отметить
+    - необходимо отметить
+    - не секрет
+    - давайте разберемся
+    - давайте узнаем
+    - играет ключевую роль
+    - играет важную роль
+    - уникальная возможность
+    - уникальную возможность
+    - широкий спектр
+    - комплексный подход
+    - на высоком уровне
+    - осуществля
+    - в рамках реализации
+    - в целях обеспечения
+    - в целях повышения
+    - повышения эффективности
+    - позволит повысить
+    - данный
+    - данная
+    - данное
+    - данного
+    - данной
+    - таким образом
+    - в заключение
+    - подводя итог
+    - погрузимся
+    - откройте для себя
+    - революционн
+    - это не просто
+  uz:
+    - taʼkidlash joiz
+    - shuni taʼkidlash kerak
+    - taʼkidlash lozim
+    - bugungi kunda
+    - hozirgi kunda
+    - zamonaviy dunyoda
+    - muhim ahamiyatga ega
+    - muhim ahamiyat kasb etadi
+    - amalga oshirilmoqda
+    - keng imkoniyatlar
+    - noyob imkoniyat
+    - xulosa qilib aytganda
+    - yuqori darajada
+    - samaradorligini oshirish maqsadida
+    - keling bilib olamiz

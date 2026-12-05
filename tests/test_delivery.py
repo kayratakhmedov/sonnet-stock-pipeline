@@ -116,6 +116,22 @@ def test_media_inventory_counts_actual_frames_and_exposes_missing_scene(tmp_path
     assert coverage_issues(coverage, {}) == ['Нет запланированного видеоряда в сценах 1']
 
 
+def test_little_real_coverage_is_flagged_for_the_approver():
+    from pipeline.visual_review import documentary_issues, media_coverage
+
+    def timeline(provider):
+        return {'scenes': [{'shots': [
+            {'from': 0, 'to': 90, 'kind': 'video', 'asset': 'a.mp4', 'credit': {'provider': provider, 'id': '1'}},
+            {'from': 90, 'to': 180, 'kind': 'video', 'asset': 'b.mp4', 'credit': {'provider': 'pexels', 'id': '2'}},
+        ]}]}
+
+    real = media_coverage(timeline('youtube'))
+    assert real['documentary_frames'] == 90 and documentary_issues(real, {}) == []
+    stock = media_coverage(timeline('pixabay'))
+    assert documentary_issues(stock, {})[0].startswith('Реальной хроники по теме 0%')
+    assert documentary_issues(stock, {'minimum_documentary_fraction': 0}) == []
+
+
 def test_storyboard_requires_a_unique_judgment_for_every_scene():
     from pipeline.llm.schemas import SceneReview, VisualReview
     from pipeline.visual_review import visual_review_issues

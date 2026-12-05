@@ -16,6 +16,7 @@ from .script_writer import script_review_issues
 from .settings import project_root
 from .visual_review import (
     coverage_issues,
+    documentary_issues,
     frame_review_issues,
     media_coverage,
     score_issues,
@@ -149,6 +150,7 @@ def audit_final(context: StageContext, directory: Path) -> dict:
         # SPEC 5.2.1: a run that continued past a failed script audit stays marked needs_human.
         waived = [f"Аудит сценария: {warning['message_ru']}" for warning in editorial_warnings(context.run_dir)
                   if warning["stage"] == "script_audit"]
+        waived += documentary_issues(coverage, context.snapshot.settings.pipeline.footage)
         issues = [*waived, *media_review_issues(context, coverage)]
         version = next(v for v in script.versions if v.language == language)
         if mode == "claude" and (not inspected or not samples or entry.get("video_sha256") != file_sha256(file)):

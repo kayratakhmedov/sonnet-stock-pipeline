@@ -18,8 +18,12 @@ def score_issues(scores: list[Criterion], rubric: dict) -> list[str]:
     return issues
 
 
+DOCUMENTARY_PROVIDERS = {"youtube", "instagram", "telegram", "web"}
+
+
 def media_coverage(timeline: dict) -> dict:
     frames = {"video": 0, "photo": 0, "graphics": 0}
+    documentary = 0
     by_scene = []
     usage = defaultdict(set)
     for i, scene in enumerate(timeline["scenes"], 1):
@@ -29,12 +33,28 @@ def media_coverage(timeline: dict) -> dict:
             counts[kind] += shot["to"] - shot["from"]
             if kind != "graphics" and (credit := shot.get("credit")):
                 usage[f"{credit['provider']}:{credit['id']}"].add(i)
+                if credit.get("provider") in DOCUMENTARY_PROVIDERS:
+                    documentary += shot["to"] - shot["from"]
         for kind, count in counts.items():
             frames[kind] += count
         by_scene.append({"scene": i, "planned": scene.get("visualMode", "footage"),
                          "reason": scene.get("mediaReason", "unknown"), "frames": counts})
-    return {"frames": frames, "scenes": by_scene,
+    return {"frames": frames, "documentary_frames": documentary, "scenes": by_scene,
             "reused_sources": {key: sorted(values) for key, values in usage.items() if len(values) > 1}}
+
+
+def documentary_issues(coverage: dict, footage: dict) -> list[str]:
+    """Stock and type cards alone read as generic AI video: flag runs with little real coverage.
+
+    A note for the human approver, not a repair target: no edit can create missing footage.
+    """
+    total = max(1, sum(coverage["frames"].values()))
+    share = coverage.get("documentary_frames", 0) / total
+    minimum = float(footage.get("minimum_documentary_fraction", .35))
+    if share >= minimum:
+        return []
+    return [(f"Реальной хроники по теме {share:.0%} экранного времени (нужно от {minimum:.0%}): "
+            "добавьте ссылки на видео в footage_urls или проверьте доступ к YouTube")]
 
 
 def coverage_issues(coverage: dict, footage: dict) -> list[str]:

@@ -144,6 +144,9 @@ footage:
   min_craft_score: 8
   minimum_media_fraction: 0.65
   minimum_video_fraction: 0.50
+  # Share of screen time with real coverage of the story (YouTube, Telegram, Instagram, official
+  # sites). Below it the final audit marks the video needs_human: stock alone reads as generic.
+  minimum_documentary_fraction: 0.35
 
 output:
   formats: [9x16]
