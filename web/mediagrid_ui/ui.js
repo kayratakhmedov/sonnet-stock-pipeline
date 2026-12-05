@@ -344,6 +344,7 @@ function localDraft(brief){
   const panel=node('div','white-panel',node('p','notice',t('local_draft_saved')));
   if(brief.facts) panel.append(node('h2','',t('facts')),node('p','brief-text',brief.facts));
   if(brief.source_url) panel.append(node('h2','',t('source_url')),node('p','brief-text',brief.source_url));
+  if(brief.footage_urls?.length) panel.append(node('h2','',t('footage_urls')),node('p','brief-text',brief.footage_urls.join('\n')));
   panel.append(node('h2','',t('languages')),node('p','',brief.languages.map(lang=>t(lang)).join(', ')));
   return panel;
 }
@@ -435,6 +436,7 @@ $('create').addEventListener('submit',async event=>{
     if(!languages.length)throw new Error('invalid');
     const data=await request('materials',{method:'POST',headers:csrfHeaders,body:JSON.stringify({
       task:$('task').value,facts:$('facts').value,source_url:$('source-url').value,
+      footage_urls:$('footage-urls').value.split(/\s+/).filter(Boolean).slice(0,8),
       agency_id:selectedAgency?.id??null,languages,voice:$('voice').value,
       duration:Number($('duration').value)||null,category:$('category').value||null,
       review:$('manual').checked,mock:$('mock').checked,

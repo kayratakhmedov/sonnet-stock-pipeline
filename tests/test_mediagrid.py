@@ -96,6 +96,13 @@ def test_web_guards_drafts_and_current_versions(tmp_path):
         assert "HttpOnly" in resp.headers["set-cookie"]
         assert client.get("/desk/mg/materials", params={"q": "Özbekiston"}).json()[0]["id"] == run_id
         assert client.get("/desk/mg/materials", params={"q": "unknown"}).json() == []
+        drafts, start = [], jobs.start
+        jobs.start = lambda draft, **_: drafts.append(draft) or run_id
+        body = {"task": "Metro", "languages": ["uz"], "footage_urls": ["https://t.me/uza_uz/1234"]}
+        assert client.post("/desk/mg/materials", json=body).status_code == 200
+        assert drafts[0]["footage_urls"] == ["https://t.me/uza_uz/1234"]
+        assert client.post("/desk/mg/materials", json={**body, "footage_urls": ["not a link"]}).status_code == 422
+        jobs.start = start
         assert client.post(route + "/actions", json={"action": "approve"},
                            headers={"Origin": "https://elsewhere.example"}).status_code == 403
 

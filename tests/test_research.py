@@ -154,4 +154,8 @@ def test_stock_phrases_are_flagged_in_both_languages(tmp_path):
     assert cliche_issues(script) == []
     uz = ru.model_copy(update={"language": "uz", "title": "Shuni ta'kidlash kerakki, ariza onlayn"})
     script.versions.append(uz)
-    assert cliche_issues(script) == ["UZ заголовок: убрать штамп «shuni taʼkidlash kerak», сказать конкретно"]
+    assert cliche_issues(script) == ["UZ заголовок: убрать штамп «şuni ta’kidlaş kerak», сказать конкретно"]
+    uz.title = "Şuni ta’kidlaş kerakki, ariza onlayn"
+    assert len(cliche_issues(script)) == 1
+    uz.title = "Шуни таъкидлаш керакки, ариза онлайн"
+    assert len(cliche_issues(script)) == 1

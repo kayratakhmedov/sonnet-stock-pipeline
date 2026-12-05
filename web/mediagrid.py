@@ -112,6 +112,8 @@ class CreateMaterial(BaseModel):
     task: str = Field(min_length=1, max_length=8000)
     facts: str = Field(default="", max_length=100000)
     source_url: str = Field(default="", max_length=2048)
+    # Links to real coverage of the story: the strongest guard against generic stock pictures.
+    footage_urls: list[str] = Field(default_factory=list, max_length=8)
     agency_id: str | None = None
     languages: list[Literal["uz", "ru"]] = Field(min_length=1, max_length=2)
     voice: Literal["male", "female"] = "female"
