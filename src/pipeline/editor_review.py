@@ -10,7 +10,7 @@ from .footage_stage import audited_script, replacement_footage
 from .llm.client import Claude
 from .llm.schemas import VisualReview
 from .media import duration, ffmpeg
-from .runner import Stage, StageContext
+from .runner import Stage, StageContext, editorial_gate
 from .settings import project_root
 from .visual_review import score_issues, visual_review_issues
 
@@ -127,18 +127,21 @@ def require_storyboard_review(context: StageContext) -> None:
         return
     result = context.results["editor"]
     script = audited_script(context)
-    if (result.get("status") == "pass" and result.get("history")
-            and result.get("script_digest") == json_digest(context.results["script_audit"]["script"])):
+    if result.get("script_digest") != json_digest(context.results["script_audit"]["script"]):
+        # A storyboard made for another script is stale, not merely weak: never voice it.
+        raise EditorialHold("editor", "Раскадровка собрана для другой версии сценария.",
+                            "Kadrlar rejasi ssenariyning boshqa versiyasi uchun tayyorlangan.")
+    passed = False
+    if result.get("status") == "pass" and result.get("history"):
         rubric = read_yaml(project_root() / "config/editor_rubric.yaml")
         review = VisualReview.model_validate(result["history"][-1])
-        if not (visual_review_issues(review, len(script.versions[0].scenes))
-                or score_issues(review.scores, rubric)):
-            return
+        passed = not (visual_review_issues(review, len(script.versions[0].scenes))
+                      or score_issues(review.scores, rubric))
     issues = " · ".join(result.get("issues", [])[:2])
-    raise EditorialHold(
+    editorial_gate(context, "hold_on_storyboard", "editor", None if passed else EditorialHold(
         "editor", f"Раскадровка требует правки перед озвучкой. {issues}".strip(),
         "Ovoz yozishdan oldin kadrlar rejasini tahrirlash kerak.",
-    )
+    ))
 
 
 EDITOR_STAGE = Stage("editor", "Проверка раскадровки", "Kadrlar rejasini tekshirish", review_storyboard)

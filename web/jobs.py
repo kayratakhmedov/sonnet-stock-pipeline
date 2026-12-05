@@ -82,6 +82,8 @@ class Jobs:
         settings = self.settings.model_copy(deep=True)
         if mock and self.mock_offered:
             settings.pipeline.llm.provider = "mock"
+        # SPEC 5.2.1: the press desk stops and shows a script that failed its audit to a person.
+        settings.pipeline.editorial["hold_on_script"] = True
         snapshot = self.store.create(brief, settings, lang=None)
         return self.render(snapshot.run_id, reviewing=review)
 
@@ -123,6 +125,7 @@ class Jobs:
                 context = StageContext(snapshot, run, {"brief": read_json(run / "brief/result.json")}, cost)
                 if plan := previous.get("story_plan"):
                     context.results["story_plan"] = plan
+                context.results["research"] = previous.get("research")
                 if rewrite:
                     if llm.provider == "mock":
                         for version in script.versions:
@@ -163,7 +166,8 @@ class Jobs:
                     raise PipelineError("Fact Guard обнаружил неподтверждённые утверждения")
                 context.results["script"] = {"script": script.model_dump(mode="json"),
                                              "facts": facts.model_dump(mode="json"),
-                                             "story_plan": previous.get("story_plan")}
+                                             "story_plan": previous.get("story_plan"),
+                                             "research": previous.get("research")}
                 with TemporaryDirectory(dir=run, prefix=".review-") as temporary:
                     draft = Path(temporary)
                     result = audit_stage(context, draft)
@@ -202,6 +206,7 @@ class Jobs:
         previous = self.store.load(run_id)
         settings = self.settings.model_copy(deep=True)
         settings.pipeline.llm.provider = previous.settings.pipeline.llm.provider
+        settings.pipeline.editorial["hold_on_script"] = True
         snapshot = self.store.create(previous.brief, settings, lang=previous.language_override)
         return self.render(snapshot.run_id)
 

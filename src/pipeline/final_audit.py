@@ -11,7 +11,7 @@ from .llm.schemas import FinalVisualReview, ScriptReview, Version, VisualReview
 from .qc import check, evidence
 from .render import copy_render_assets
 from .revisions import apply_revision, install_replacement, reduce_music, render_revision
-from .runner import Stage, StageContext
+from .runner import Stage, StageContext, editorial_warnings
 from .script_writer import script_review_issues
 from .settings import project_root
 from .visual_review import (
@@ -146,7 +146,10 @@ def audit_final(context: StageContext, directory: Path) -> dict:
         mode = "fixture" if config.provider == "mock" else "claude"
         verdict = "needs_human"
         coverage = media_coverage(timeline)
-        issues = media_review_issues(context, coverage)
+        # SPEC 5.2.1: a run that continued past a failed script audit stays marked needs_human.
+        waived = [f"Аудит сценария: {warning['message_ru']}" for warning in editorial_warnings(context.run_dir)
+                  if warning["stage"] == "script_audit"]
+        issues = [*waived, *media_review_issues(context, coverage)]
         version = next(v for v in script.versions if v.language == language)
         if mode == "claude" and (not inspected or not samples or entry.get("video_sha256") != file_sha256(file)):
             metrics = check(file, timeline, script.duration_sec, voices[language]["alignment"])
@@ -170,7 +173,7 @@ def audit_final(context: StageContext, directory: Path) -> dict:
                                     "contact_sheets": [f"final_audit/{path.relative_to(directory)}"
                                                        if path.is_relative_to(directory)
                                                        else f"qc/{path.name}" for path in samples]})
-            issues = [*media_review_issues(context, coverage),
+            issues = [*waived, *media_review_issues(context, coverage),
                       *final_review_issues(review, timeline, inspected, metrics, rubric)]
             scores = [score.score for score in review.scores]
             if not issues:

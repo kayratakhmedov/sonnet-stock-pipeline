@@ -8,17 +8,24 @@ from pipeline.composition import _media_digest, _renderer_digest
 from pipeline.files import EditorialHold, file_sha256, json_digest, read_json, write_json
 from pipeline.production import pipeline_stages
 from pipeline.run_store import RunStore
-from pipeline.runner import Stage, execute
+from pipeline.runner import Stage, editorial_warnings, execute
 from pipeline.settings import load_settings
 from web.progress import strip
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def holding_settings():
+    """The press desk's behaviour: every failed editorial check pauses the run."""
+    settings = load_settings(ROOT)
+    settings.pipeline.editorial.update(hold_on_script=True, hold_on_storyboard=True, hold_on_composition=True)
+    return settings
+
+
 @pytest.mark.parametrize("cached", [False, True])
 def test_rejected_script_stops_before_footage_even_on_resume(tmp_path, cached):
     store = RunStore(tmp_path)
-    snapshot = store.create(Brief(task="Сценарий с несвязанными сценами"), load_settings(ROOT), lang="ru")
+    snapshot = store.create(Brief(task="Сценарий с несвязанными сценами"), holding_settings(), lang="ru")
     directory = store.directory(snapshot.run_id)
     shot_plan = pipeline_stages("shot_plan")[-1]
 
@@ -42,7 +49,7 @@ def test_rejected_script_stops_before_footage_even_on_resume(tmp_path, cached):
 
 def test_storyboard_veto_stops_before_azure_or_edge(tmp_path):
     store = RunStore(tmp_path)
-    snapshot = store.create(Brief(task="Проверка кадров"), load_settings(ROOT), lang="ru")
+    snapshot = store.create(Brief(task="Проверка кадров"), holding_settings(), lang="ru")
     directory = store.directory(snapshot.run_id)
     script = {"category": "social", "category_reason": "Бриф", "duration_sec": 32, "duration_reason": "Тема",
               "versions": [{"language": "ru", "title": "Заголовок", "cta": "Позвоните",
@@ -67,7 +74,7 @@ def test_storyboard_veto_stops_before_azure_or_edge(tmp_path):
 @pytest.mark.parametrize(("outcome", "defects"), [("revise", []), ("pass", ["text_overlap"]), ("pass", [])])
 def test_render_only_uses_the_reviewed_composition(tmp_path, outcome, defects):
     store = RunStore(tmp_path)
-    snapshot = store.create(Brief(task="Проверка оформления"), load_settings(ROOT), lang="ru")
+    snapshot = store.create(Brief(task="Проверка оформления"), holding_settings(), lang="ru")
     directory = store.directory(snapshot.run_id)
     render = pipeline_stages("render")[-1]
     started = []
@@ -114,6 +121,19 @@ def test_render_only_uses_the_reviewed_composition(tmp_path, outcome, defects):
         with pytest.raises(EditorialHold):
             execute(store, snapshot, stages)
         assert started == [True]
+
+
+def test_automatic_run_continues_past_a_failed_script_audit_and_records_it(tmp_path):
+    store = RunStore(tmp_path)
+    snapshot = store.create(Brief(task="Автоматический запуск"), load_settings(ROOT), lang="ru")
+    directory = store.directory(snapshot.run_id)
+    shot_plan = pipeline_stages("shot_plan")[-1]
+    audit = {"script": {}, "audit": {"mode": "claude", "status": "needs_human", "issues": ["Слабый хук"]}}
+    stages = (Stage("script_audit", "Аудит", "Audit", lambda *_: audit),
+              replace(shot_plan, execute=lambda *_: {"scenes": []}))
+    assert execute(store, snapshot, stages).completed == ["script_audit", "shot_plan"]
+    warning, = editorial_warnings(directory)
+    assert warning["stage"] == "script_audit" and "Слабый хук" in warning["message_ru"]
 
 
 def test_draft_does_not_display_as_ready():

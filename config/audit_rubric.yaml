@@ -2,16 +2,33 @@ minimum_score: 7
 minimum_mean: 8
 max_rewrites: 2
 criteria: [hook, retention, value, clarity, tone, duration, language]
+# Anchors keep scores strict: a 9 describes what a strong explainer desk would publish.
 anchors:
   hook:
-    3: A generic topic heading with no viewer benefit.
-    6: A clear topic with a vague benefit or weak first line.
-    9: A specific, immediately understandable promise rooted in the brief.
+    3: A topic label, greeting or agency introduction; nothing a scrolling viewer would stop for.
+    6: The topic is clear, but the first line is general or the benefit is vague.
+    9: The first line names the subject and a concrete change, number, deadline or question that makes the viewer need the answer.
   retention:
-    3: Repeated scenes and no reason to keep watching.
-    6: The topic is clear, but the order is interchangeable or the transition is abrupt.
-    9: Each decision creates the need for the next, and the opening question gets a clear payoff.
+    3: Scenes repeat or could be shuffled; the video retells the press release in its order.
+    6: The order makes sense, but some scenes add little or a transition is abrupt.
+    9: Each scene answers or complicates the previous one, and the opening question gets a clear payoff.
+  value:
+    3: The viewer learns nothing they could act on or repeat to someone else.
+    6: The news is clear, but why it matters or what to do stays vague.
+    9: The viewer knows what changed, what it means for them in concrete terms, and what to do or watch next.
+  clarity:
+    3: Bureaucratic wording, several ideas per sentence, unexplained terms or numbers without context.
+    6: Understandable on first listen with occasional dense or abstract lines.
+    9: Every sentence carries one idea in plain spoken words; numbers come with the context that makes them meaningful.
+  tone:
+    3: Promotional, fearful, partisan or praising officials.
+    6: Correct but flat, like an official notice read aloud.
+    9: Official and accurate, yet brisk and confident; respectful of the viewer and free of hype.
+  duration:
+    3: Padded with filler or rushed so that key facts are lost.
+    6: Roughly right, with one or two scenes that could be cut or need more room.
+    9: The length matches the verified content; nothing could be cut without losing information.
   language:
-    3: Literal translation, bureaucratic filler or dialogue a viewer would not hear in daily use.
+    3: Literal translation, bureaucratic filler or phrasing nobody would say aloud.
     6: Clear wording with occasional imported syntax or stiff phrasing.
-    9: Natural spoken sentences with language and terminology that fit the audience and situation.
+    9: Natural spoken sentences with the terminology people in Uzbekistan actually use.

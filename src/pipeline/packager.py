@@ -10,7 +10,7 @@ from .captions import caption_pages
 from .files import PipelineError, file_sha256, read_json, write_json
 from .footage_stage import audited_script
 from .media import ffmpeg
-from .runner import Stage, StageContext
+from .runner import Stage, StageContext, editorial_warnings
 
 
 def _timestamp(seconds: float) -> str:
@@ -122,6 +122,7 @@ def package(context: StageContext, _directory: Path) -> dict:
                                     for row in context.results["footage"]["scenes"] if row.get("search")],
                 "alignment": voices[lang]["alignment"], "api_cost": media_cost,
                 "cost_scope": "whole_run", "qc": entry["metrics"],
+                "editorial_warnings": editorial_warnings(context.run_dir),
                 "final_audit": {key: entry[key] for key in (
                     "mode", "verdict", "history", "changes", "issues", "media_coverage", "media_source", "model",
                     "video_sha256", "review_evidence",

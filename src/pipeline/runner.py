@@ -1,5 +1,6 @@
 """Run ordered stages and publish each successful stage directory atomically."""
 
+import logging
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
@@ -14,6 +15,8 @@ from .progress import ProgressLog, Status
 from .run_store import RunSnapshot, RunStore
 
 StageResult = dict[str, Any]
+LOGGER = logging.getLogger(__name__)
+WARNINGS = "editorial_warnings.json"
 
 
 @dataclass(frozen=True)
@@ -137,6 +140,30 @@ def execute(
                 message_uz=f"{stage.title_uz} · tayyor",
             )
         return RunResult(names, reused, cost.report())
+
+
+def editorial_gate(context: StageContext, setting: str, stage: str, hold: EditorialHold | None) -> None:
+    """Pass, pause, or continue with a recorded warning after an editorial check.
+
+    SPEC 5.2.1: an automatic run continues with a needs_human mark, while the press desk stops
+    and shows the work to a person. ``editorial.<setting>`` chooses the behaviour per check.
+    """
+    path = context.run_dir / WARNINGS
+    previous = read_json(path) if path.is_file() else []
+    warnings = [entry for entry in previous if entry["stage"] != stage]
+    if hold and not context.snapshot.settings.pipeline.editorial.get(setting, False):
+        LOGGER.warning("Редакционная проверка %s не пройдена, продолжаем: %s", stage, hold)
+        warnings.append({"stage": stage, "message_ru": str(hold), "message_uz": hold.message_uz})
+        hold = None
+    if warnings != previous:
+        write_json(path, warnings)
+    if hold:
+        raise hold
+
+
+def editorial_warnings(run_dir: Path) -> list[dict]:
+    path = run_dir / WARNINGS
+    return read_json(path) if path.is_file() else []
 
 
 def prepare_brief(context: StageContext, _directory: Path) -> StageResult:

@@ -104,6 +104,12 @@ llm:
         cache_read: "0.20"
       batch_multiplier: "0.5"
 
+editorial:
+  # SPEC 5.2.1: automatic runs continue with a needs_human mark when an editorial check fails;
+  # the press desk sets hold_on_script so a person sees the script first.
+  hold_on_script: false
+  hold_on_storyboard: false
+  hold_on_composition: false
 research:
   # Server-side web search finds current context and public videos on the topic.
   enabled: true

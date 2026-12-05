@@ -8,7 +8,7 @@ from .files import EditorialHold, PipelineError, file_sha256, json_digest, read_
 from .llm.client import Claude
 from .llm.schemas import CompositionReview
 from .render import prepare_timelines
-from .runner import Stage, StageContext
+from .runner import Stage, StageContext, editorial_gate
 from .settings import project_root
 from .visual_review import contact_sheets, coverage_issues, frame_review_issues, media_coverage
 
@@ -149,21 +149,26 @@ def require_composition_review(context: StageContext) -> None:
     expected = {(voice["language"], aspect) for voice in context.results["music"]["versions"]
                 for aspect in context.snapshot.settings.pipeline.output.get("formats", ["9x16"])}
     actual = {(entry["language"], entry["format"]) for entry in report["versions"]}
-    if (report.get("input_digest") and expected and actual == expected
-            and len(report["versions"]) == len(expected)
-            and report.get("renderer_digest") == _renderer_digest() and all(
-        entry["status"] == "pass" and not entry["issues"] and entry.get("reviewed_frames")
-        and not frame_review_issues(CompositionReview.model_validate(entry["review"]), entry["reviewed_frames"])
-        and file_sha256(prepared / entry["timeline"]) == entry["timeline_digest"]
-        for entry in report["versions"]
-    ) and report.get("media_digest") == _media_digest(prepared / "media")):
-        return
-    issues = [issue for entry in report["versions"] for issue in entry["issues"]]
-    detail = " · ".join(issues[:3])
-    raise EditorialHold(
-        "composition", f"Кадры монтажа требуют повторной проверки перед рендером. {detail}".strip(),
+    # Integrity: the render must use exactly the timelines and media that were reviewed.
+    intact = (report.get("input_digest") and expected and actual == expected
+              and len(report["versions"]) == len(expected)
+              and report.get("renderer_digest") == _renderer_digest()
+              and all(file_sha256(prepared / entry["timeline"]) == entry["timeline_digest"]
+                      for entry in report["versions"])
+              and report.get("media_digest") == _media_digest(prepared / "media"))
+    hold = EditorialHold(
+        "composition", ("Кадры монтажа требуют повторной проверки перед рендером. "
+                        + " · ".join([issue for entry in report["versions"] for issue in entry["issues"]][:3])).strip(),
         "Montajni toʻliq chiqarishdan oldin kadrlarni qayta tekshirish kerak.",
     )
+    if not intact:
+        raise hold
+    approved = all(
+        entry["status"] == "pass" and not entry["issues"] and entry.get("reviewed_frames")
+        and not frame_review_issues(CompositionReview.model_validate(entry["review"]), entry["reviewed_frames"])
+        for entry in report["versions"]
+    )
+    editorial_gate(context, "hold_on_composition", "composition", None if approved else hold)
 
 
 COMPOSITION_STAGE = Stage("composition", "Проверка оформления", "Bezakni tekshirish", review_composition)

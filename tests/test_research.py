@@ -1,0 +1,141 @@
+from itertools import pairwise
+from pathlib import Path
+
+from pipeline.brief_loader import Brief
+from pipeline.cost_tracker import CostTracker
+from pipeline.files import read_yaml
+from pipeline.llm.schemas import (
+    Claim,
+    Criterion,
+    FactReport,
+    LanguageAudit,
+    SceneReview,
+    ScriptReview,
+    StoryReview,
+    TransitionReview,
+)
+from pipeline.research import ResearchDigest, ResearchFact, VideoLead, topic_research
+from pipeline.run_store import RunStore
+from pipeline.runner import StageContext
+from pipeline.script_writer import _fixture, audit_stage, check_facts
+from pipeline.settings import load_settings
+
+ROOT = Path(__file__).resolve().parents[1]
+EXCERPT = "С 1 марта 2026 года заявление на субсидию принимается только через my.gov.uz."
+
+
+def _context(tmp_path, task="Помощь бездомным животным", lang="ru"):
+    store = RunStore(tmp_path)
+    snapshot = store.create(Brief(task=task), load_settings(ROOT), lang=lang)
+    run = store.directory(snapshot.run_id)
+    return StageContext(snapshot, run, {"brief": {}}, CostTracker(run / "cost.json", {}, warn_prompt_tokens=90_000))
+
+
+def test_topic_research_keeps_cited_facts_and_only_seen_video_links(tmp_path, monkeypatch):
+    context = _context(tmp_path)
+    found = {
+        "text": "Report. Video: https://youtu.be/abcdefghijk and https://kun.uz/news/video-report",
+        "sources": [{"url": "https://kun.uz/news/video-report", "title": "Kun.uz", "page_age": "2026-11-30"}],
+        "citations": [{"url": "https://gov.uz/news/1", "title": "Gov", "cited_text": EXCERPT}],
+    }
+    digest = ResearchDigest(
+        summary="Subsidy applications move online.", angles=["Deadline"], freshness="November 2026",
+        facts=[ResearchFact(statement="Applications only online from March 2026", citation=0),
+               ResearchFact(statement="Uncited claim", citation=7)],
+        videos=[VideoLead(url="https://www.youtube.com/shorts/abcdefghijk", publisher="UzA"),
+                VideoLead(url="https://kun.uz/news/video-report", shows="Office queue"),
+                VideoLead(url="https://invented.example/video.mp4")],
+    )
+
+    class Desk:
+        def research(self, role, instruction, payload, **limits):
+            assert role == "research" and "brief" in payload and limits["max_searches"] > 0
+            return found
+
+        def ask(self, role, instruction, payload, schema):
+            assert payload["citations"][0]["cited_text"] == EXCERPT
+            return digest
+
+    monkeypatch.setattr("pipeline.research.Claude", lambda *_: Desk())
+    result = topic_research(context, {"task": "Субсидии", "source_url": "https://gov.uz/news/1"})
+    assert result["status"] == "ok"
+    assert result["facts"] == [{"statement": "Applications only online from March 2026",
+                                "excerpt": EXCERPT, "url": "https://gov.uz/news/1"}]
+    assert [video["url"] for video in result["videos"]] == [
+        "https://www.youtube.com/watch?v=abcdefghijk", "https://kun.uz/news/video-report"]
+    assert result["videos"][0]["platform"] == "youtube"
+
+
+def test_research_failure_leaves_the_brief_sources_in_charge(tmp_path, monkeypatch):
+    from pipeline.files import PipelineError
+
+    class Offline:
+        def research(self, *args, **kwargs):
+            raise PipelineError("network")
+
+    monkeypatch.setattr("pipeline.research.Claude", lambda *_: Offline())
+    result = topic_research(_context(tmp_path), {"task": "Тема"})
+    assert result["status"] == "unavailable" and result["facts"] == []
+
+
+def test_fact_guard_accepts_cited_research_and_elided_quotations(tmp_path, monkeypatch):
+    context = _context(tmp_path)
+    script = _fixture(context)
+    version = script.versions[0]
+    version.scenes[1].voiceover = "С марта 2026 года заявление подают только онлайн."
+    context.results["research"] = {"status": "ok", "facts": [{"statement": "Online only", "excerpt": EXCERPT,
+                                                              "url": "https://gov.uz/news/1"}]}
+
+    class Guard:
+        def ask(self, role, prompt, payload, schema):
+            claims = []
+            for location, text in payload["fields_by_language"]["ru"].items():
+                if location == "scene.2.voiceover":
+                    claims.append(Claim(language="ru", location=location, claim=text, classification="supported",
+                                        evidence="«С 1 марта 2026 года заявление… только через my.gov.uz»"))
+                else:
+                    claims.append(Claim(language="ru", location=location, claim=text,
+                                        classification="general_knowledge"))
+            return FactReport(claims=claims)
+
+    monkeypatch.setattr("pipeline.script_writer._client", lambda _: Guard())
+    report = check_facts(context, script)
+    unsupported = {claim.location for claim in report.claims if claim.classification == "unsupported"}
+    assert "scene.2.voiceover" not in unsupported
+    assert not unsupported
+
+
+def test_reviewer_quote_slips_get_a_second_review_instead_of_a_rewrite(tmp_path, monkeypatch):
+    context = _context(tmp_path)
+    script = _fixture(context)
+    context.results["script"] = {"script": script.model_dump(), "facts": {"claims": []}}
+    criteria = read_yaml(ROOT / "config/audit_rubric.yaml")["criteria"]
+    calls = []
+
+    class Producer:
+        def ask(self, role, prompt, payload, schema):
+            calls.append(payload["review_corrections"])
+            scenes = payload["script"]["versions"][0]["scenes"]
+            sloppy = len(calls) == 1
+            return ScriptReview(languages=[LanguageAudit(
+                language="ru", selected_hook=1, hook_reason="Конкретнее", corrections=[],
+                scores=[Criterion(criterion=c, score=9, reason="Якорь 9") for c in criteria],
+                scenes=[SceneReview(scene=i, outcome="pass", visual_evidence="Кадр показывает действие",
+                                    evidence="пересказ" if sloppy else scene["voiceover"])
+                        for i, scene in enumerate(scenes, 1)],
+                transitions=[TransitionReview(into_scene=i, previous_quote=left["voiceover"],
+                                              next_quote=right["voiceover"], outcome="pass", reason="Следствие")
+                             for i, (left, right) in enumerate(pairwise(scenes), 2)],
+                story=StoryReview(payoff_scene=len(scenes), payoff_quote=scenes[-1]["voiceover"],
+                                  outcome="pass", reason="Ответ", language_note="Живая речь"),
+            )])
+
+    def rewrite(*_):
+        raise AssertionError("A sound script must not be rewritten because of the reviewer's quotes")
+
+    monkeypatch.setattr("pipeline.script_writer._client", lambda _: Producer())
+    monkeypatch.setattr("pipeline.script_writer.write_checked", rewrite)
+    result = audit_stage(context, context.run_dir)
+    assert result["audit"]["status"] == "pass"
+    assert len(calls) == 2 and calls[0] == [] and any("точная цитата" in item for item in calls[1])
+    assert result["audit"]["selected"] == {"ru": 1}
