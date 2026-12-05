@@ -1,7 +1,7 @@
 from pipeline.captions import caption_pages
 from pipeline.packager import srt
 from pipeline.revisions import apply_revision
-from pipeline.timeline_builder import cuts_between
+from pipeline.timeline_builder import cuts_between, editorial_cut_points
 
 
 def test_subtitles_preserve_display_text_and_timing():
@@ -20,6 +20,20 @@ def test_captions_do_not_show_next_scene_or_hold_through_pause():
 
 def test_cut_planning_avoids_short_tail_when_boundaries_allow():
     assert cuts_between(0, 138, [], [2.0, 2.3, 4.1], False) == [0, 69, 138]
+
+
+def test_editorial_cut_prefers_phrase_boundary_and_preserves_approved_footage():
+    words = [{"text": "Съезд.", "start": .7, "end": 1.25},
+             {"text": "Голосуют", "start": 1.6, "end": 1.9},
+             {"text": "делегаты", "start": 2.05, "end": 2.65}]
+    assert editorial_cut_points(0, 120, words, 2) == [0, 48, 120]
+    current = [{"from": 0, "to": 60, "asset": "hall.mp4", "kind": "video"},
+               {"from": 60, "to": 120, "asset": "vote.mp4", "kind": "video"}]
+    timeline = {"footageLeads": True, "words": words, "scenes": [
+        {"from": 0, "to": 120, "shots": current},
+    ]}
+    apply_revision(timeline, 1, "pace")
+    assert timeline["scenes"][0]["shots"] == current
 
 
 def test_revision_targets_only_one_scene():

@@ -94,7 +94,9 @@ export const EditorialMotion = ({timeline}: {timeline: Timeline}) => {
                 padding:'6px 14px'}}>{scene.accent.heading}</span>
             </div>
           </Sequence>)}
-      {index===0 && !scene.accent && <Sequence durationInFrames={Math.min(75,scene.to-scene.from)}>
+      {index===0 && !scene.accent &&
+        (timeline.showOpeningTitle || !timeline.footageLeads || !scene.shots[0]?.asset) &&
+        <Sequence durationInFrames={Math.min(75,scene.to-scene.from)}>
         <div style={{position:'absolute',...margin,top:785*scale,fontWeight:700,
           fontSize:font.headline[0]*scale,lineHeight:1.09,textWrap:'balance'}}>
           <span style={{background:scrim,padding:'6px 14px',boxDecorationBreak:'clone',

@@ -302,8 +302,15 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
             if accepted:
                 accepted.sort(key=lambda item: (item[0].craft_score, item[0].score,
                                                 item[1].height >= item[1].width), reverse=True)
+                selection = accepted[:1 if photo else 2]
+                if len(accepted) > 1 and settings.editing:
+                    first = accepted[0]
+                    alternate = next((item for item in accepted[1:]
+                                      if item[0].framing != first[0].framing), None)
+                    if alternate:
+                        selection = [first, alternate]
                 chosen = []
-                for rating, asset, path in accepted[:1 if photo else 2]:
+                for rating, asset, path in selection:
                     chosen.append({"path": str(path), "kind": asset.kind,
                                    "credit": asset.credit(), **rating.model_dump()})
                     used.add(asset.identity)

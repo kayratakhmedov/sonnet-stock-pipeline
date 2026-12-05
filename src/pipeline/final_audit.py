@@ -125,9 +125,15 @@ def audit_final(context: StageContext, directory: Path) -> dict:
                     if replacement and public == render / "media":
                         copy_render_assets(render, directory)
                         public = directory / "media"
+                revised_scene = timeline["scenes"][revision.scene - 1]
+                previous_shots = revised_scene["shots"]
                 bounds = apply_revision(timeline, revision.scene, revision.action,
                                         new_label=hook if revision.action == "hook" else "")
-                install_replacement(timeline, revision.scene, replacement, public, f"{stem}-edit-{attempt}")
+                if revision.action == "pace" and revised_scene["shots"] == previous_shots:
+                    issues.append(f"Сцена {revision.scene}: для правки темпа нужны другие исходные фрагменты")
+                    break
+                if revision.action == "replace_clip":
+                    install_replacement(timeline, revision.scene, replacement, public, f"{stem}-edit-{attempt}")
                 file = render_revision(file, public, temp, timeline, bounds, entry["file"])
             else:
                 break

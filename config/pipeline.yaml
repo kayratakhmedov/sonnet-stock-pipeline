@@ -21,6 +21,12 @@ tts:
       uz: facebook/mms-tts-uzb-script_cyrillic
       ru: facebook/mms-tts-rus
 
+editing:
+  opening_seconds: 0.18
+  closing_seconds: 1.3
+  max_speech_speed: 1.12
+  music_gain: 0.18
+
 license_guard:
   enabled: false
   pexels_no_people_for: [policy]

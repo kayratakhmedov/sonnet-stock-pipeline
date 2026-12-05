@@ -16,7 +16,7 @@ from .footage_stage import audited_script
 from .media import duration, ffmpeg
 from .music_picker import choose
 from .runner import Stage, StageContext
-from .settings import project_root
+from .settings import EditingSettings, project_root
 from .text_normalize_ru import normalize as normalize_ru
 from .text_normalize_uz import PAUSES
 from .text_normalize_uz import normalize as normalize_uz
@@ -188,10 +188,12 @@ def narration(context: StageContext, directory: Path) -> dict:
     return {"voices": results}
 
 
-def render_mix(voice: Path, music: Path, output: Path, *, seconds: float, speed: float, gain: float) -> None:
+def render_mix(voice: Path, music: Path, output: Path, *, seconds: float, speed: float, gain: float,
+               lead: float = SPEECH_LEAD, speech_length: float | None = None) -> None:
+    speech_trim = f"atrim=duration={speech_length:.6f}," if speech_length else ""
     filters = (
-        f"[0:a]atempo={speed:.6f},highpass=f=75,acompressor=threshold=0.125:ratio=2,"
-        f"adelay={round(SPEECH_LEAD * 1000)}:all=1,apad,asplit=2[v][s];"
+        f"[0:a]{speech_trim}atempo={speed:.6f},highpass=f=75,acompressor=threshold=0.125:ratio=2,"
+        f"adelay={round(lead * 1000)}:all=1,apad,asplit=2[v][s];"
         f"[1:a]volume={gain},afade=t=in:st=0:d=0.7,"
         f"afade=t=out:st={seconds - 1.6:.3f}:d=1.6[m];"
         "[m][s]sidechaincompress=threshold=0.018:ratio=5:attack=25:release=420[d];"
@@ -203,6 +205,30 @@ def render_mix(voice: Path, music: Path, output: Path, *, seconds: float, speed:
            "-map", "[out]", "-t", str(seconds), "-ar", "48000", "-ac", "2", str(output))
 
 
+def mix_timing(voice: dict, wanted: int, editing: EditingSettings | None, *, automatic: bool) -> dict:
+    lead = editing.opening_seconds if editing else SPEECH_LEAD
+    end_card = editing.closing_seconds if editing else 2.5
+    speech_length = voice["duration"]
+    if editing and voice["alignment"] in {"word_boundary", "whisper"}:
+        speech_length = min(speech_length, voice["scenes"][-1]["end"] + .22)
+    ideal = speech_length / (wanted - lead - end_card)
+    speed = min(editing.max_speech_speed, max(1., ideal)) if editing else min(1.40, max(.75, ideal))
+    duration = speech_length / speed + lead + end_card
+    seconds = math.ceil((duration if editing else max(wanted, duration)) * 30 - 1e-6) / 30
+    minimum = 30 if automatic else max(30, wanted * .9)
+    limit = min(120, wanted * 1.1)
+    language = voice["language"].upper()
+    if seconds > limit:
+        raise PipelineError(f"Озвучка {language} не помещается в {wanted} с. Сократите сценарий")
+    if editing and seconds < minimum:
+        raise PipelineError(f"Озвучка {language} короче {minimum:g} с. Дополните сценарий полезной деталью")
+    result = {"duration": seconds, "lead": lead, "end_card": end_card, "speed": speed,
+              "music_gain": editing.music_gain if editing else BED_GAIN}
+    if editing:
+        result.update(speech_length=speech_length, duration_range=[minimum, limit])
+    return result
+
+
 def mix_audio(context: StageContext, directory: Path) -> dict:
     script = audited_script(context)
     wanted = script.duration_sec
@@ -210,29 +236,22 @@ def mix_audio(context: StageContext, directory: Path) -> dict:
     live_music = context.snapshot.settings.pipeline.llm.provider != "mock"
     music, credit, bpm = choose(project_root(), directory, wanted, cache=cache if live_music else None)
     output = []
+    editing = context.snapshot.settings.pipeline.editing
     for voice in context.results["tts"]["voices"]:
         language = voice["language"]
         source = context.run_dir / "tts" / voice["path"]
-        lead, end_card = SPEECH_LEAD, 2.5
-        speech_available = wanted - lead - end_card
-        speed = voice["duration"] / speech_available
-        # Keep synthesized speech intelligible while filling the requested duration.
-        speed = min(1.40, max(.75, speed))
-        seconds = math.ceil(max(wanted, voice["duration"] / speed + lead + end_card) * 30 - 1e-6) / 30
-        if seconds > min(120, wanted * 1.1):
-            raise PipelineError(f"Озвучка {language.upper()} не помещается в {wanted} с. Сократите сценарий")
+        timing = mix_timing(voice, wanted, editing, automatic=context.snapshot.brief.target_duration_sec == "auto")
+        lead, speed = timing["lead"], timing["speed"]
         mixed = directory / f"{language}-mix.wav"
-        render_mix(source, music, mixed, seconds=seconds, speed=speed, gain=BED_GAIN)
+        render_mix(source, music, mixed, seconds=timing["duration"], speed=speed, gain=timing["music_gain"],
+                   lead=lead, speech_length=timing.get("speech_length"))
         adjusted = []
         for scene in voice["scenes"]:
             words = [{**word, "start": word["start"] / speed + lead,
                       "end": word["end"] / speed + lead} for word in scene["words"]]
             adjusted.append({"start": scene["start"] / speed + lead,
                              "end": scene["end"] / speed + lead, "words": words})
-        output.append({
-            **voice, "path": mixed.name, "duration": seconds, "scenes": adjusted,
-            "end_card": end_card, "speed": speed,
-        })
+        output.append({**voice, **timing, "path": mixed.name, "scenes": adjusted})
     return {"versions": output, "credit": credit, "bpm": bpm, "music_file": None if music.parent == directory else str(music)}
 
 

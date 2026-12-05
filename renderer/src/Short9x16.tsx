@@ -31,6 +31,8 @@ export type Timeline = {
   audio: string;
   endAt: number;
   layout?: 'classic' | 'editorial' | 'editorial_motion_v1';
+  footageLeads?: boolean;
+  showOpeningTitle?: boolean;
   fonts?: Record<string, string>;
   organization?: {name: string; asset?: string; demo_mark?: boolean} | null;
   scenes: Scene[];

@@ -29,6 +29,15 @@ class LLMSettings(BaseModel):
     use_batch_for_scheduled: bool = True
 
 
+class EditingSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    opening_seconds: float = Field(.18, ge=0, le=.5)
+    closing_seconds: float = Field(1.3, ge=1, le=3)
+    max_speech_speed: float = Field(1.12, ge=1, le=1.25)
+    music_gain: float = Field(.18, ge=0, le=1)
+
+
 class PipelineSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -36,6 +45,7 @@ class PipelineSettings(BaseModel):
     llm: LLMSettings
     footage: dict[str, JsonValue] = Field(default_factory=dict)
     tts: dict[str, JsonValue] = Field(default_factory=dict)
+    editing: EditingSettings | None = None
     license_guard: dict[str, JsonValue] = Field(default_factory=dict)
     output: dict[str, JsonValue] = Field(default_factory=dict)
     publish: dict[str, JsonValue] = Field(default_factory=dict)

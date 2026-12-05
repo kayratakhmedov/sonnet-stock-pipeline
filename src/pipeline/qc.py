@@ -29,7 +29,7 @@ def evidence(file: Path, timeline: dict, directory: Path, tag: str) -> list[Path
             if key not in used:
                 used.add(key)
                 points.append(((shot["from"] + shot["to"]) / 60, f"{number} · {shot['kind']}"))
-    points.append((total - 1.2, "CTA"))
+    points.append(((total + timeline["endAt"] / 30) / 2, "CTA"))
     cell_width, cell_height = 226, 318
     panel = Image.new("RGB", (5 * cell_width, ((len(points) + 4) // 5) * cell_height), "#0b203a")
     from PIL import ImageDraw
@@ -61,7 +61,8 @@ def check(file: Path, timeline: dict, target: int, alignment: str) -> dict:
     total = float(info["format"]["duration"])
     warnings = []
     errors = []
-    if not (30 <= total <= 120.1) or abs(total - target) > target * .10:
+    minimum, limit = timeline.get("durationRange", (max(30, target * .9), min(120.1, target * 1.1)))
+    if not minimum - .035 <= total <= limit + .035:
         errors.append("duration")
     if (video["width"], video["height"]) != (timeline["width"], timeline["height"]):
         errors.append("dimensions")
