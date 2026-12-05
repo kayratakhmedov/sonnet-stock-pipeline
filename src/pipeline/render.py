@@ -29,6 +29,9 @@ def render_video(props: Path, public: Path, output: Path, *, frame_range: tuple[
     ]
     if frame_range:
         args.append(f"--frames={frame_range[0]}-{frame_range[1] - 1}")
+    if browser := os.getenv("REMOTION_BROWSER_EXECUTABLE"):
+        # Cloud sandboxes ship Chromium but cannot download Remotion's headless shell.
+        args.append(f"--browser-executable={browser}")
     env = os.environ.copy()
     env.setdefault("NODE_USE_ENV_PROXY", "1")
     if Path("/etc/ssl/certs/ca-certificates.crt").is_file():

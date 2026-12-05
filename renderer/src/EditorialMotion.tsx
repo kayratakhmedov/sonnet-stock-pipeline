@@ -157,7 +157,7 @@ export const EditorialMotion = ({timeline}: {timeline: Timeline}) => {
       color:color.paper,background:scrim,fontSize:font.ai_disclosure[0]*scale,padding:'5px 10px',lineHeight:1.15}}>
       <b style={{marginRight:10*scale}}>{video.ai_disclosure_icon[timeline.lang]}</b>{video.ai_disclosure[timeline.lang]}
     </div>
-    {shot?.sourceLabel && !closing && <div style={{position:'absolute',...margin,
+    {shot?.sourceLabel && !closing && !(active?.visualMode === 'graphics' && active.accent) && <div style={{position:'absolute',...margin,
       top:((identification?310:safe.top)+62)*scale,width:'fit-content',color:color.paper,background:scrim,
       fontSize:font.ai_disclosure[0]*scale,padding:'5px 10px',lineHeight:1.15,opacity:.92}}>
       {credit}{shot.sourceLabel}

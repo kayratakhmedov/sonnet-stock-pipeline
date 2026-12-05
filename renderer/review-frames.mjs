@@ -11,7 +11,8 @@ const serveUrl = await bundle({
   outDir: bundleDir,
   symlinkPublicDir: true,
 });
-const browser = await openBrowser('chrome', {logLevel: 'warn'});
+const browser = await openBrowser('chrome', {logLevel: 'warn',
+  browserExecutable: process.env.REMOTION_BROWSER_EXECUTABLE || null});
 try {
   for (const job of jobs) {
     const inputProps = JSON.parse(await readFile(job.timeline, 'utf8'));
