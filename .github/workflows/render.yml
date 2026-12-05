@@ -71,7 +71,7 @@ jobs:
           container=$(docker create --user root \
             --env ANTHROPIC_API_KEY --env PEXELS_API_KEY --env PIXABAY_API_KEY \
             --env COVERR_API_KEY --env BRAVE_SEARCH_API_KEY --env GEMINI_API_KEY --env TELEGRAM_BOT_TOKEN \
-            --env AZURE_SPEECH_KEY --env AZURE_SPEECH_REGION \
+            --env AZURE_SPEECH_KEY --env AZURE_SPEECH_REGION --env YTDLP_COOKIES --env YTDLP_PROXY \
             --env TELEGRAM_CHAT_ID --env PIPELINE_SCHEDULED \
             sonnet-pipeline sh -c 'chown -R node:node /data && exec runuser -u node -m -- "$@"' sh "${command[@]}")
           trap 'docker rm -f "$container" >/dev/null' EXIT

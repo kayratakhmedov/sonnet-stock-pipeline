@@ -122,11 +122,16 @@ footage:
     enabled: true
     max_candidates: 6
     official_domain: gov.uz
+    # Fewer video links than this from the brief and topic research start a second,
+    # footage-only web research pass over the final scenes.
+    min_leads: 4
     # Topic-level documentary pool: public videos about the story are found once per run,
     # split into camera shots and logged by Claude; scenes are cut from the best logged shots.
-    max_sources: 8
-    max_source_seconds: 900
-    max_source_mb: 400
+    # Downloads go through YTDLP_PROXY when set, and residential proxies bill per GB:
+    # 6 sources of up to 10 minutes keep one run near 0.5-1 GB.
+    max_sources: 6
+    max_source_seconds: 600
+    max_source_mb: 250
     shots_per_source: 36
     min_relevance: 6
     min_quality: 5

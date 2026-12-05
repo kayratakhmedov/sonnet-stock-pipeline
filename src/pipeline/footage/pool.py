@@ -89,7 +89,7 @@ def detect_shots(path: Path, length: float, *, limit: int = 36) -> list[tuple[fl
     output = run_media(
         "ffmpeg", "-hide_banner", "-nostdin", "-threads", "2", "-i", str(path), "-an",
         "-vf", "scale=320:-2,select='gt(scene,0.3)',showinfo", "-f", "null", "-",
-        timeout=420,
+        timeout=max(240, round(length * 1.2)),
     ).stderr
     cuts = sorted({float(value) for value in re.findall(r"pts_time:([0-9.]+)", output)})
     bounds = [0., *[cut for cut in cuts if 0 < cut < length], length]
@@ -144,10 +144,21 @@ def _queries(plan: dict, brief: dict, script: Script) -> list[str]:
     return [query for query in dict.fromkeys(q.strip() for q in queries) if query][:5]
 
 
-def gather_sources(context, plan: dict, script: Script, settings: dict, cache: Path) -> tuple[list[Asset], list[str]]:
+def gather_sources(context, plan: dict, script: Script, settings: dict, cache: Path,
+                   scenes: list[dict]) -> tuple[list[Asset], list[str]]:
     brief = context.results.get("brief", {})
     pages = _lead_pages(context, brief)
     issues = []
+    # Imported here: research imports the web footage lane, which this package also provides.
+    from ..research import enabled, footage_research
+
+    if len(pages) < int(settings.get("min_leads", 4)) and enabled(context):
+        # Topic research looks for facts first. When it brought back few videos, a picture
+        # researcher pass searches for footage of the final scenes.
+        extra = footage_research(context, scenes, brief)
+        pages = list(dict.fromkeys([*pages, *(video["url"] for video in extra)]))
+        if not extra:
+            issues.append("footage_research_found_nothing")
     found: dict[str, Asset] = {}
     queries = _queries(plan, brief, script)
     seeds, problems = discover(queries[0] if queries else "", pages, cache / "web-search", settings)
@@ -155,7 +166,7 @@ def gather_sources(context, plan: dict, script: Script, settings: dict, cache: P
     for asset in seeds:
         found.setdefault(asset.identity, asset)
     for query in queries[1:]:
-        if len(found) >= settings.get("max_sources", 8) * 2:
+        if len(found) >= settings.get("max_sources", 6) * 2:
             break
         more, problems = discover(query, [], cache / "web-search", settings)
         issues.extend(problems)
@@ -165,9 +176,9 @@ def gather_sources(context, plan: dict, script: Script, settings: dict, cache: P
 
 
 def _prepare(asset: Asset, cache: Path, settings: dict, work: Path) -> dict | None:
-    max_seconds = float(settings.get("max_source_seconds", 900))
+    max_seconds = float(settings.get("max_source_seconds", 600))
     path = acquire(asset, cache / "web-media", max_seconds=max_seconds,
-                   max_bytes=int(settings.get("max_source_mb", 400)) * 1_000_000)
+                   max_bytes=int(settings.get("max_source_mb", 250)) * 1_000_000)
     asset = identified_asset(asset, path)
     meta = probe(path)
     stream = next(s for s in meta["streams"] if s["codec_type"] == "video")
@@ -196,10 +207,10 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
         return cached
     cache = context.run_dir.parent.parent / "cache"
     context.report("pool", 3, "Ищем настоящие видео по теме", "Mavzu boʻyicha haqiqiy videolar qidirilmoqda")
-    candidates, issues = gather_sources(context, plan, script, settings, cache)
+    candidates, issues = gather_sources(context, plan, script, settings, cache, scenes)
     work = directory / "pool"
     work.mkdir(parents=True, exist_ok=True)
-    limit = int(settings.get("max_sources", 8))
+    limit = int(settings.get("max_sources", 6))
     prepared = []
     # A few spare candidates replace sources that turn out private, too long or low resolution.
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -270,7 +281,8 @@ def assign(pool: dict, needs: dict[int, int], settings: dict, used: set[str],
                     options[number].append(_Option(shot["relevance"], shot["quality"], right - left,
                                                    identity, asset, source["path"], shot))
     chosen: dict[int, list[dict]] = {number: [] for number in scenes}
-    for number in sorted(scenes, key=lambda n: len(options[n])):
+    # The opening shot sells the video, so scene 1 picks first; then the scenes with fewest options.
+    for number in sorted(scenes, key=lambda n: (n != scenes[0], len(options[n]))):
         ranked = sorted(options[number], key=lambda row: row[:3], reverse=True)
         picks: list[_Option] = []
         while len(picks) < needs.get(number, 1):

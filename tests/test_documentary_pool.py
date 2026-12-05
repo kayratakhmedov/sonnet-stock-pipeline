@@ -121,3 +121,32 @@ def test_yt_dlp_uses_cookies_and_proxy_from_secrets(monkeypatch):
     assert options[-2:] == ["--proxy", "http://proxy.example:8080"]
     cookies.unlink()
     web._cookie_file.cache_clear()
+
+
+def test_scene_one_gets_the_strongest_shot_for_the_hook():
+    # The best shot fits scenes 1 and 2; scene 2 has fewer options but the hook picks first.
+    pool = {"sources": [_source("aaaaaaaaaaa", [{"scenes": [1, 2], "relevance": 10},
+                                                {"scenes": [1], "relevance": 7},
+                                                {"scenes": [1], "relevance": 6},
+                                                {"scenes": [2], "relevance": 7}])]}
+    chosen = assign(pool, {1: 1, 2: 1}, {}, set(), [1, 2])
+    assert chosen[1][0]["score"] == 10 and chosen[2][0]["score"] == 7
+
+
+def test_few_video_leads_start_a_footage_research_pass(tmp_path, monkeypatch):
+    from pipeline.footage import pool as module
+
+    brief = SimpleNamespace(footage_urls=[])
+    research = SimpleNamespace(get=lambda key, default=None: {"enabled": True}.get(key, default))
+    settings = SimpleNamespace(llm=SimpleNamespace(provider="anthropic"), research=research)
+    context = SimpleNamespace(snapshot=SimpleNamespace(brief=brief, settings=SimpleNamespace(pipeline=settings)),
+                              results={"brief": {"task": "Метро"}, "script": {"research": {"videos": []}}})
+    scenes = [{"scene": 1, "voiceover": "Новая линия метро"}]
+    asked, searched = [], []
+    monkeypatch.setattr("pipeline.research.footage_research", lambda ctx, rows, brief: asked.append(rows) or [
+        {"url": "https://www.youtube.com/watch?v=aaaaaaaaaaa"}])
+    monkeypatch.setattr(module, "discover", lambda query, pages, cache, settings: searched.append(pages) or ([], []))
+    plan = {"scenes": []}
+    script = SimpleNamespace(versions=[SimpleNamespace(title="Метро")])
+    module.gather_sources(context, plan, script, {"min_leads": 4}, tmp_path, scenes)
+    assert asked == [scenes] and searched[0] == ["https://www.youtube.com/watch?v=aaaaaaaaaaa"]

@@ -259,8 +259,10 @@ def acquire(asset: Asset, cache: Path, *, max_seconds: float = MAX_VIDEO_SECONDS
                 work = Path(directory)
                 _yt_dlp("--use-extractors", platform, "--no-part", "--max-filesize", str(max_bytes),
                         "--match-filters", f"!is_live & duration <=? {int(max_seconds)}",
-                        "-f", "bv[height<=1920]/b[height<=1920]", "-S", "res:1080,ext:mp4", "--write-info-json",
-                        "-o", str(work / "source.%(ext)s"), "--", canonical, timeout=240)
+                        "-f", "bv[height<=1920]/b[height<=1920]", "-S", "res:1080,vcodec:h264,ext:mp4",
+                        "--write-info-json", "-o", str(work / "source.%(ext)s"), "--", canonical,
+                        # Residential proxies are often slower than 2 MB/s.
+                        timeout=max(240, 120 + max_bytes // 1_000_000))
                 result = next((f for f in work.glob("source.*") if f.suffix in {".mp4", ".mkv", ".webm"}
                                and f.stat().st_size <= max_bytes), None)
                 if not result:
