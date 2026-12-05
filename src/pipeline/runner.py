@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
+from urllib.parse import urlsplit
 
 from .cost_tracker import CostReport, CostTracker
 from .files import EditorialHold, PipelineError, read_json, write_json
@@ -139,13 +140,21 @@ def execute(
 
 
 def prepare_brief(context: StageContext, _directory: Path) -> StageResult:
+    from .footage.web import VIDEO_EXTENSION, social_page
     from .source import read_article
 
     brief = context.snapshot.brief
     data = brief.model_dump(mode="json")
     if brief.source_url:
-        source = read_article(str(brief.source_url))
-        data.update(source_url=source["url"], source_title=source["title"], source_text=source["text"])
+        page = str(brief.source_url)
+        try:
+            source = read_article(page)
+        except PipelineError:
+            if not ((brief.task or brief.facts) and (social_page(page) or VIDEO_EXTENSION.search(urlsplit(page).path))):
+                raise
+            data["source_checked"] = True
+        else:
+            data.update(source_url=source["url"], source_title=source["title"], source_text=source["text"])
     return data
 
 

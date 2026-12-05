@@ -384,7 +384,7 @@ def write_checked(
 
 def script_stage(context: StageContext, directory: Path) -> dict:
     prepared = context.results["brief"]
-    if prepared.get("source_url") and not prepared.get("source_text"):
+    if prepared.get("source_url") and not (prepared.get("source_text") or prepared.get("source_checked")):
         from .source import read_article
 
         source = read_article(prepared["source_url"])

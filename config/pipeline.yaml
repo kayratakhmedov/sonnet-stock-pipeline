@@ -90,6 +90,10 @@ llm:
 
 footage:
   providers: [pexels, pixabay, coverr, commons]
+  web:
+    enabled: true
+    max_candidates: 6
+    official_domain: gov.uz
   min_score: 8
   min_craft_score: 8
   minimum_media_fraction: 0.65

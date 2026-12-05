@@ -46,6 +46,7 @@ jobs:
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION || vars.AZURE_SPEECH_REGION }}
           COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
@@ -65,7 +66,7 @@ jobs:
           mkdir -p run-data
           container=$(docker create --user root \
             --env ANTHROPIC_API_KEY --env PEXELS_API_KEY --env PIXABAY_API_KEY \
-            --env COVERR_API_KEY --env GEMINI_API_KEY --env TELEGRAM_BOT_TOKEN \
+            --env COVERR_API_KEY --env BRAVE_SEARCH_API_KEY --env GEMINI_API_KEY --env TELEGRAM_BOT_TOKEN \
             --env AZURE_SPEECH_KEY --env AZURE_SPEECH_REGION \
             --env TELEGRAM_CHAT_ID --env PIPELINE_SCHEDULED \
             sonnet-pipeline sh -c 'chown -R node:node /data && exec runuser -u node -m -- "$@"' sh "${command[@]}")

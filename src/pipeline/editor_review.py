@@ -27,7 +27,9 @@ def _card(scenes: list[dict], file: Path) -> None:
             try:
                 if item.get("kind") == "video":
                     image = file.parent / f"{file.stem}-{scene['scene']}-{j}.jpg"
-                    ffmpeg("-loglevel", "error", "-ss", str(max(0., duration(media) * .4)), "-i", str(media),
+                    window = item.get("source_window")
+                    seconds = sum(window) / 2 if window else max(0., duration(media) * .4)
+                    ffmpeg("-loglevel", "error", "-ss", str(seconds), "-i", str(media),
                            "-frames:v", "1", "-vf", "scale=304:144:force_original_aspect_ratio=decrease",
                            str(image))
                     media = image

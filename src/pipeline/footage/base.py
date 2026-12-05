@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from urllib.parse import urljoin
 
 import httpx
 from pydantic import BaseModel
@@ -29,6 +30,7 @@ class Asset(BaseModel):
     width: int = 0
     height: int = 0
     tags: str = ""
+    source_type: str | None = None
 
     @property
     def identity(self) -> str:
@@ -79,37 +81,46 @@ class StockProvider(ABC):
         raise PipelineError(f"{self.name}: исчерпан лимит запросов")
 
 
-def download(url: str, cache: Path, suffix: str, *, max_bytes: int = 100_000_000) -> Path:
+def download(url: str, cache: Path, suffix: str, *, max_bytes: int = 100_000_000,
+             redirects: int = 0) -> Path:
     digest = sha256(url.encode()).hexdigest()
     cache.mkdir(parents=True, exist_ok=True)
     stored = cache / f"{digest}{suffix}"
     if stored.is_file():
         return stored
-    validate_public_url(url)
+    headers = {"User-Agent": "SonnetStockPipeline/1.0 (media retrieval)"}
     try:
-        with httpx.stream("GET", url, timeout=35, follow_redirects=False,
-                          headers={"User-Agent": "SonnetStockPipeline/1.0 (licensed media retrieval)"}) as response:
-            response.raise_for_status()
-            with NamedTemporaryFile(dir=cache, delete=False) as handle:
-                temporary = Path(handle.name)
-                try:
-                    total = 0
-                    for block in response.iter_bytes():
-                        total += len(block)
-                        if total > max_bytes:
-                            raise PipelineError("Файл стока превышает допустимый размер")
-                        handle.write(block)
-                    if not total:
-                        raise PipelineError("Сток вернул пустой файл")
-                    handle.close()
-                    temporary.replace(stored)
-                finally:
-                    temporary.unlink(missing_ok=True)
+        for hop in range(redirects + 1):
+            validate_public_url(url)
+            with httpx.stream("GET", url, timeout=35, follow_redirects=False, headers=headers) as response:
+                if hop < redirects and response.is_redirect and response.headers.get("location"):
+                    url = urljoin(url, response.headers["location"])
+                    continue
+                response.raise_for_status()
+                length = response.headers.get("content-length", "")
+                if length.isdigit() and int(length) > max_bytes:
+                    raise PipelineError("Медиафайл превышает допустимый размер")
+                with NamedTemporaryFile(dir=cache, delete=False) as handle:
+                    temporary = Path(handle.name)
+                    try:
+                        total = 0
+                        for block in response.iter_bytes():
+                            total += len(block)
+                            if total > max_bytes:
+                                raise PipelineError("Медиафайл превышает допустимый размер")
+                            handle.write(block)
+                        if not total:
+                            raise PipelineError("Источник вернул пустой медиафайл")
+                        handle.close()
+                        temporary.replace(stored)
+                    finally:
+                        temporary.unlink(missing_ok=True)
+                return stored
     except httpx.HTTPStatusError as exc:
-        raise PipelineError(f"Недоступен файл стока (HTTP {exc.response.status_code})") from exc
+        raise PipelineError(f"Недоступен медиафайл (HTTP {exc.response.status_code})") from exc
     except httpx.HTTPError as exc:
-        raise PipelineError(f"Недоступен файл стока ({type(exc).__name__})") from exc
-    return stored
+        raise PipelineError(f"Недоступен медиафайл ({type(exc).__name__})") from exc
+    raise PipelineError("Не удалось получить медиафайл")
 
 
 def resolution_order(width: int, height: int) -> tuple[int, int, int]:

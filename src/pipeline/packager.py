@@ -54,8 +54,10 @@ def media_credits(timeline: dict, music: dict) -> list[dict]:
 
 def description_with_credits(body: str, badge: str, credits: list[dict]) -> str:
     reference = "\n".join(
-        f"{credit.get('author') or credit.get('provider')}: {credit.get('page') or credit.get('license_url')}"
-        + (f" · {credit['license_url']} · {credit['changes']}" if credit.get("changes") else "")
+        " · ".join(dict.fromkeys(value for value in (
+            credit.get("author") or credit.get("provider"), credit.get("page"),
+            credit.get("license_url"), credit.get("changes"),
+        ) if value))
         for credit in credits
     )
     return f"{body}\n\n{badge}\n{reference}"

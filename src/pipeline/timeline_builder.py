@@ -106,17 +106,22 @@ def _prepare_asset(item: dict, public: Path, name: str, kind: str, seconds: floa
     if target.exists():
         return target.name
     stream = next((row for row in probe(source)["streams"] if row["codec_type"] == "video"), None)
-    minimum = 600 if kind == "photo" else 1080
+    window = item.get("source_window")
+    minimum = 600 if kind == "photo" else 720 if window else 1080
     if not stream or min(stream["width"], stream["height"]) < minimum:
         raise PipelineError("У исходного кадра недостаточное разрешение")
     focus = item.get("focus_x", .5)
     start = 0.
     if kind == "video":
         source_length = _asset_duration(source)
-        if seconds > source_length + .04:
+        available = window[1] - window[0] if window else source_length
+        if seconds > available + .04:
             raise PipelineError("Видеофрагмент короче запланированного кадра")
-        start, focus = best_segment(source, source_length, seconds, item.get("focus_x", .5))
-        start = min(start, max(0., source_length - seconds - .03))
+        if window:
+            start = window[0]
+        else:
+            start, focus = best_segment(source, source_length, seconds, item.get("focus_x", .5))
+            start = min(start, max(0., source_length - seconds - .03))
     crop_retention = min((stream["width"] / stream["height"]) / (width / height),
                          (width / height) / (stream["width"] / stream["height"]))
     framing = filters(width, height, focus)
@@ -168,14 +173,19 @@ def _scene_shots(footage: dict, points: list[int], public: Path, prefix: str,
             kind = item.get("kind", footage["kind"])
             try:
                 actual_end = right
+                window = item.get("source_window")
                 if kind == "video":
-                    actual_end = min(right, left + max(1, int(_asset_duration(Path(item["path"])) * FPS) - 2))
+                    source_length = window[1] - window[0] if window else _asset_duration(Path(item["path"]))
+                    actual_end = min(right, left + max(1, int(source_length * FPS) - (0 if window else 2)))
                 if matte:
                     asset = _prepare_asset(item, public, name, kind, (actual_end - left) / FPS,
                                            width, height, matte=matte)
                 else:
                     asset = _prepare_asset(item, public, name, kind, (actual_end - left) / FPS, width, height)
-                shot.update(kind=kind, asset=asset, credit=item["credit"])
+                credit = dict(item["credit"])
+                if window:
+                    credit["source_end_sec"] = round(window[0] + (actual_end - left) / FPS, 3)
+                shot.update(kind=kind, asset=asset, credit=credit)
                 if actual_end < right:
                     shots.append({**shot, "to": actual_end})
                     shot = {**shot, "from": actual_end, "kind": "kinetic", "asset": None, "credit": None}
@@ -234,7 +244,8 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
                        "chapter": scene.chapter, "intent": scene.visual_intent, "shots": shots,
                        "illustration": scene.illustration if use_illustrations
                        and reason not in {"review_rejected", "demo_script_changed"} else None,
-                       "visualMode": scene.visual_mode, "mediaReason": reason})
+                       "visualMode": scene.visual_mode, "mediaReason": reason,
+                       "eventFootage": footage.get("event_footage", False)})
         if tokens:
             scene_data = scenes[-1]
             scene_data.update(sceneId=f"scene-{index + 1}", speechStart=timed["start"], speechEnd=timed["end"],
