@@ -29,12 +29,14 @@ class Brief(BaseModel):
 
     id: str | None = None
     agency: str = Field(default="Demo Agency", min_length=1)
+    agency_id: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,79}$")
     languages: list[Language] = Field(default_factory=lambda: ["uz", "ru"], min_length=1)
     voice: Literal["female", "male"] = "female"
     variants: int = Field(default=1, ge=1, strict=True)
     task: str | None = None
     facts: str | None = None
     source_url: HttpUrl | None = None
+    footage_urls: list[HttpUrl] = Field(default_factory=list, max_length=8)
     cta: str | None = None
     target_duration_sec: Literal["auto"] | Duration = "auto"
     content_category: Literal["social", "policy"] | None = None
@@ -55,6 +57,8 @@ class Brief(BaseModel):
     def validate_source(self) -> Self:
         if self.source_url and (self.source_url.username or self.source_url.password):
             raise ValueError("Ссылка на источник должна быть без учётных данных")
+        if any(url.username or url.password for url in self.footage_urls):
+            raise ValueError("Ссылки на видео должны быть без учётных данных")
         if not self.task and not self.source_url:
             raise ValueError("Укажите задачу или ссылку на источник")
         return self

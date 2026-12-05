@@ -9,19 +9,21 @@ from pathlib import Path
 import gradio as gr
 import uvicorn
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
+from pipeline.design_system import design_tokens
 from pipeline.files import PipelineError, read_json
 from pipeline.run_store import RunStore
 from pipeline.settings import data_home, load_settings, project_root
+from pipeline.uz_language import display_uz
 
 from .jobs import Jobs
+from .mediagrid import ProtectedStatic, Sessions, mount_surface
 from .progress import events, strip
 
 TEXT = {
     "ru": {
-        "brand": "Sonnet Stock Pipeline", "desk": "Пресс-служба", "new": "Новый ролик",
+        "desk": "Пресс-служба", "new": "Новый ролик",
         "production": "Производство", "script": "Сценарий", "result": "Результат",
         "history": "История", "agency": "Ведомство", "task": "Задача своими словами",
         "facts": "Тезисы, факты, цифры", "url": "Ссылка на источник", "languages": "Языки",
@@ -38,7 +40,7 @@ TEXT = {
         "mock": "Демо-черновик из тестовых материалов",
     },
     "uz": {
-        "brand": "Sonnet Stock Pipeline", "desk": "Matbuot xizmati", "new": "Yangi video",
+        "desk": "Matbuot xizmati", "new": "Yangi video",
         "production": "Ishlab chiqarish", "script": "Ssenariy", "result": "Natija",
         "history": "Tarix", "agency": "Idora", "task": "Vazifani yozing",
         "facts": "Tezislar, faktlar va raqamlar", "url": "Manba havolasi", "languages": "Tillar",
@@ -115,8 +117,10 @@ def _result(manifest: dict | None, language: str) -> tuple:
             "video.mp4", "subtitles.srt", "cover.jpg", "metadata.json", "qc_report.json",
             "script_audit.json", "fact_check.json", "final_audit.json",
         ))
+        if (audit_frames := directory / "audit_frames.zip").is_file():
+            files.append(str(audit_frames))
         lines.append(f"**{lang.upper()}** · QC {metadata['qc']['status']} · "
-                     f"{metadata['voice']} · {metadata['final_audit']['verdict']}")
+                     f"{metadata.get('voice_id') or metadata['voice']} · {metadata['final_audit']['verdict']}")
         if coverage := metadata["final_audit"].get("media_coverage"):
             labels = (("Video", "Foto", "Grafika") if language == "uz"
                       else ("Видео", "Фото", "Графика"))
@@ -144,13 +148,14 @@ def build_desk(jobs: Jobs) -> gr.Blocks:
     labels = TEXT["ru"]
     choices = OPTION_TEXT["ru"]
     theme = gr.themes.Soft(primary_hue="teal", secondary_hue="slate", neutral_hue="slate")
-    with gr.Blocks(title="Sonnet Stock Pipeline", theme=theme, css=css, analytics_enabled=False) as ui:
+    brand = design_tokens(project_root())["identity"]["official_name"]["ru"]
+    with gr.Blocks(title=brand, theme=theme, css=css, analytics_enabled=False) as ui:
         run = gr.State("")
         shown = gr.State("")
         with gr.Row():
             with gr.Column(scale=6):
                 heading = gr.HTML(
-                    '<header class="desk-head"><small>Sonnet Stock Pipeline</small><h1>Пресс-служба</h1></header>',
+                    f'<header class="desk-head"><small>{escape(brand)}</small><h1>Пресс-служба</h1></header>',
                 )
             language = gr.Radio([("Русский", "ru"), ("Oʻzbekcha", "uz")], value="ru",
                                 show_label=False, scale=1, min_width=138)
@@ -345,15 +350,24 @@ def create_app() -> FastAPI:
     output = store.home / "output"
     output.mkdir(parents=True, exist_ok=True)
     jobs = Jobs(store, settings, mock_offered=os.getenv("PIPELINE_WEB_MOCK") == "1")
-    api = FastAPI(title="Sonnet Stock Pipeline", docs_url=None, redoc_url=None, openapi_url=None)
+    names = design_tokens(root)["identity"]["official_name"]
+    for language in ("uz", "ru"):
+        if language == "uz":
+            TEXT[language].update({key: display_uz(value) for key, value in TEXT[language].items()})
+            for key, choices in OPTION_TEXT[language].items():
+                OPTION_TEXT[language][key] = [(display_uz(label), value) for label, value in choices]
+        TEXT[language]["brand"] = names[language]
+    api = FastAPI(title=names["uz"], docs_url=None, redoc_url=None, openapi_url=None)
     mount = os.getenv("PIPELINE_WEB_MOUNT", "/")
-    gr.mount_gradio_app(api, build_desk(jobs), path=mount, auth=(username, password),
+    sessions = Sessions(username, password, secure=os.getenv("WEB_SECURE_COOKIES") == "1")
+    mount_surface(api, jobs, root, mount, sessions)
+    gr.mount_gradio_app(api, build_desk(jobs), path=mount, auth_dependency=sessions.current_user,
                         allowed_paths=[str(output)], max_file_size="100mb",
-                        show_api=False, show_error=True)
+                        show_api=False, show_error=False)
     if evidence_root := os.getenv("PIPELINE_PREVIEW_FILES"):
         if mount == "/":
             raise RuntimeError("Для страницы артефактов укажите отдельный путь интерфейса")
-        api.mount("/", StaticFiles(directory=evidence_root, html=True), name="artifacts")
+        api.mount("/", ProtectedStatic(sessions, directory=evidence_root, html=True), name="artifacts")
     return api
 
 

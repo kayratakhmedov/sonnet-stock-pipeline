@@ -1,4 +1,5 @@
-from pipeline.audio_stage import _timings
+from pipeline.audio_stage import _timings, mix_timing
+from pipeline.settings import EditingSettings
 from pipeline.text_normalize_ru import normalize as ru
 from pipeline.text_normalize_uz import normalize as uz
 from pipeline.tts.translit_uz import transliterate
@@ -36,3 +37,13 @@ def test_extra_provider_boundary_does_not_shift_following_uzbek_words():
     timed, matched = _timings(["Qoʻgʻirchoq va oʻyin"], uz, marks, 2)
     assert matched == 1
     assert [word["start"] for word in timed[0]["words"]] == [.15, .9, 1.4]
+
+
+def test_editorial_mix_uses_aligned_end_and_keeps_natural_speed_for_shorter_read():
+    voice = {"language": "ru", "duration": 40, "alignment": "whisper", "scenes": [{"end": 33.1}]}
+    timing = mix_timing(voice, 42, EditingSettings(), automatic=True)
+    assert timing["speed"] == 1
+    assert timing["speech_length"] == 33.32
+    assert timing["duration"] == 34.8
+    assert timing["end_card"] == 1.3
+    assert mix_timing(voice, 42, None, automatic=True)["duration"] == 42

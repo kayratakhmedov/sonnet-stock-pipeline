@@ -28,7 +28,7 @@ def validate_public_url(url: str) -> None:
         raise PipelineError("Источник должен быть публичной страницей HTTP(S)") from exc
 
 
-def read_article(url: str) -> dict[str, str]:
+def read_public_html(url: str) -> tuple[str, str]:
     try:
         with httpx.Client(timeout=20, headers={"User-Agent": "SonnetStockPipeline/0.1"}) as client:
             for _ in range(6):
@@ -54,7 +54,12 @@ def read_article(url: str) -> dict[str, str]:
         reason = f"HTTP {status}" if status else type(exc).__name__
         raise PipelineError(f"Источник недоступен ({reason})") from exc
 
-    document = Document(bytes(content).decode(encoding, errors="replace"))
+    return url, bytes(content).decode(encoding, errors="replace")
+
+
+def read_article(url: str) -> dict[str, str]:
+    url, html = read_public_html(url)
+    document = Document(html)
     body = BeautifulSoup(document.summary(html_partial=True), "html.parser")
     for item in body(["script", "style", "nav", "noscript"]):
         item.decompose()

@@ -6,6 +6,6 @@ ai_badge:
   uz: Sunʼiy intellekt yordamida tayyorlangan
   ru: Создано с помощью ИИ
 video_layouts:
-  uz: editorial
-  ru: editorial
+  uz: editorial_motion_v1
+  ru: editorial_motion_v1
 editorial_colors: {navy: "#172A43", paper: "#F4EFE4", accent: "#265586"}

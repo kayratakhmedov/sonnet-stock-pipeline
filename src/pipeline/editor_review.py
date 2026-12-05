@@ -27,7 +27,9 @@ def _card(scenes: list[dict], file: Path) -> None:
             try:
                 if item.get("kind") == "video":
                     image = file.parent / f"{file.stem}-{scene['scene']}-{j}.jpg"
-                    ffmpeg("-loglevel", "error", "-ss", str(max(0., duration(media) * .4)), "-i", str(media),
+                    window = item.get("source_window")
+                    seconds = sum(window) / 2 if window else max(0., duration(media) * .4)
+                    ffmpeg("-loglevel", "error", "-ss", str(seconds), "-i", str(media),
                            "-frames:v", "1", "-vf", "scale=304:144:force_original_aspect_ratio=decrease",
                            str(image))
                     media = image
@@ -70,7 +72,10 @@ def review_storyboard(context: StageContext, directory: Path) -> dict:
             "visual_mismatch and suggest a replacement. Flag distracting branding, dated technology, "
             "visible borders, weak composition or a poor vertical crop as visual_mismatch even when "
             "the subject fits. Prefer moving material in footage scenes and flag unjustified photo "
-            "substitutions. Judge the overall rubric only after all scenes.",
+            "substitutions. For a shot presented as coverage of a dated event, verify both the "
+            "visible detail and the source credit identifying the same event. Flag generic, "
+            "archival or unverified substitutes as visual_mismatch. Judge the overall rubric "
+            "only after all scenes.",
             {"rubric": rubric, "script": script.model_dump(mode="json"),
              "media": [{"scene": row["scene"], "kind": row["kind"], "reason": row.get("reason"),
                         "credits": [item["credit"] for item in row["items"]]} for row in scenes],
@@ -112,7 +117,7 @@ def review_storyboard(context: StageContext, directory: Path) -> dict:
     final_sheet = directory / "storyboard-rejected.jpg"
     shutil.copyfile(final_sheet if final_sheet.exists() else sheet, directory / "storyboard.jpg")
     result = {"status": status, "issues": issues, "history": history, "scenes": scenes}
-    result["script_digest"] = json_digest(script.model_dump(mode="json"))
+    result["script_digest"] = json_digest(context.results["script_audit"]["script"])
     write_json(directory / "editor_report.json", result)
     return result
 
@@ -123,7 +128,7 @@ def require_storyboard_review(context: StageContext) -> None:
     result = context.results["editor"]
     script = audited_script(context)
     if (result.get("status") == "pass" and result.get("history")
-            and result.get("script_digest") == json_digest(script.model_dump(mode="json"))):
+            and result.get("script_digest") == json_digest(context.results["script_audit"]["script"])):
         rubric = read_yaml(project_root() / "config/editor_rubric.yaml")
         review = VisualReview.model_validate(result["history"][-1])
         if not (visual_review_issues(review, len(script.versions[0].scenes))

@@ -1,0 +1,117 @@
+{
+  "version": "1.1.0",
+  "organizations": [
+    {
+      "id": "demo-agency",
+      "names": {
+        "uz": "Demo taşkilot (namuna)",
+        "ru": "Демонстрационная организация",
+        "en": "Demo Agency"
+      },
+      "official_url": null,
+      "sources": [],
+      "verified_at": null,
+      "status": "demo",
+      "symbol": {
+        "kind": "none",
+        "asset": null,
+        "source_url": null,
+        "permission_status": "not_applicable"
+      },
+      "authorization_required": false
+    },
+    {
+      "id": "digital-technologies",
+      "names": {
+        "uz": "Özbekiston Respublikasi Raqamli texnologiyalar vazirligi",
+        "ru": "Министерство цифровых технологий Республики Узбекистан",
+        "en": "Ministry of Digital Technologies of the Republic of Uzbekistan"
+      },
+      "original_names": {
+        "uz": "O‘zbekiston Respublikasi Raqamli texnologiyalar vazirligi",
+        "ru": "Министерство цифровых технологий Республики Узбекистан",
+        "en": "Ministry of Digital Technologies of the Republic of Uzbekistan"
+      },
+      "short_names": {
+        "uz": "Raqamli texnologiyalar vazirligi"
+      },
+      "status": "verified",
+      "verified_at": "2026-12-04",
+      "official_url": "https://gov.uz/uz/digital",
+      "sources": [
+        "https://nsp.gov.uz/organizations/?type=3",
+        "https://gov.uz/ru/digital/contacts",
+        "https://gov.uz/en/digital"
+      ],
+      "symbol": {
+        "kind": "none",
+        "asset": null,
+        "source_url": null,
+        "permission_status": "pending"
+      },
+      "authorization_required": true
+    },
+    {
+      "id": "justice",
+      "names": {
+        "uz": "Özbekiston Respublikasi Adliya vazirligi",
+        "ru": "Министерство юстиции Республики Узбекистан",
+        "en": "Ministry of Justice of the Republic of Uzbekistan"
+      },
+      "original_names": {
+        "uz": "O‘zbekiston Respublikasi Adliya vazirligi",
+        "ru": "Министерство юстиции Республики Узбекистан",
+        "en": "Ministry of Justice of the Republic of Uzbekistan"
+      },
+      "short_names": {
+        "uz": "Adliya vazirligi"
+      },
+      "status": "verified",
+      "verified_at": "2026-12-04",
+      "official_url": "https://gov.uz/uz/adliya",
+      "sources": [
+        "https://gov.uz/uz/adliya",
+        "https://gov.uz/ru/adliya/pages/contacts",
+        "https://gov.uz/en/adliya/contacts"
+      ],
+      "symbol": {
+        "kind": "none",
+        "asset": null,
+        "source_url": null,
+        "permission_status": "pending"
+      },
+      "authorization_required": true
+    },
+    {
+      "id": "central-bank",
+      "names": {
+        "uz": "Özbekiston Respublikasi Markaziy banki",
+        "ru": "Центральный банк Республики Узбекистан",
+        "en": "The Central Bank of the Republic of Uzbekistan"
+      },
+      "original_names": {
+        "uz": "O‘zbekiston Respublikasi Markaziy banki",
+        "ru": "Центральный банк Республики Узбекистан",
+        "en": "The Central Bank of the Republic of Uzbekistan"
+      },
+      "short_names": {
+        "uz": "Markaziy bank"
+      },
+      "status": "verified",
+      "verified_at": "2026-12-04",
+      "official_url": "https://cbu.uz/uz/",
+      "sources": [
+        "https://cbu.uz/uz/contacts/",
+        "https://cbu.uz/ru/contacts/",
+        "https://cbu.uz/en/contacts/"
+      ],
+      "symbol": {
+        "kind": "none",
+        "asset": null,
+        "source_url": null,
+        "permission_status": "pending"
+      },
+      "authorization_required": true
+    }
+  ]
+}

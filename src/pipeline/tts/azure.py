@@ -10,16 +10,19 @@ from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
+import numpy as np
+
 from ..files import PipelineError
 from ..text_normalize_uz import PAUSES
+
+SAMPLE_RATE = 24_000
 
 
 def configured() -> bool:
     return bool(os.getenv("AZURE_SPEECH_KEY") and os.getenv("AZURE_SPEECH_REGION"))
 
 
-def _ssml(text: str, voice: str, rate: str) -> str:
-    locale = "-".join(voice.split("-")[:2])
+def _spoken(text: str, rate: str, pitch: str | None) -> str:
     content = []
     for part in PAUSES.split(text):
         if PAUSES.fullmatch(part):
@@ -27,14 +30,52 @@ def _ssml(text: str, voice: str, rate: str) -> str:
             content.append(f'<break time="{milliseconds}ms"/>')
         else:
             content.append(escape(part))
+    pitch_attribute = f" pitch={quoteattr(pitch)}" if pitch else ""
+    return f'<prosody rate={quoteattr(rate)}{pitch_attribute}>{"".join(content)}</prosody>'
+
+
+def _ssml(text: str, voice: str, rate: str, *, pitch: str | None = None,
+          style: str | None = None, style_degree: float | None = None) -> str:
+    locale = "-".join(voice.split("-")[:2])
+    spoken = _spoken(text, rate, pitch)
+    if style:
+        spoken = _styled(spoken, style, style_degree)
     return (
         '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
-        f'xml:lang={quoteattr(locale)}><voice name={quoteattr(voice)}>'
-        f'<prosody rate={quoteattr(rate)}>{"".join(content)}</prosody></voice></speak>'
+        'xmlns:mstts="http://www.w3.org/2001/mstts" '
+        f'xml:lang={quoteattr(locale)}><voice name={quoteattr(voice)}>{spoken}</voice></speak>'
     )
 
 
-def _synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
+def _styled(text: str, style: str, degree: float | None) -> str:
+    intensity = f" styledegree={quoteattr(str(degree))}" if degree is not None else ""
+    return f'<mstts:express-as style={quoteattr(style)}{intensity}>{text}</mstts:express-as>'
+
+
+def _pcm(data: bytes) -> bytes:
+    with wave.open(BytesIO(data), "rb") as audio:
+        if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, SAMPLE_RATE):
+            raise PipelineError("Azure Speech вернул неожиданный формат WAV")
+        return audio.readframes(audio.getnframes())
+
+
+def _trim_phrase(pcm: bytes, *, authored_pause: bool) -> tuple[bytes, int]:
+    samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32)
+    step = SAMPLE_RATE // 50
+    blocks = np.pad(samples, (0, -len(samples) % step)).reshape(-1, step)
+    rms = np.sqrt(np.mean(blocks ** 2, axis=1))
+    active = np.flatnonzero(rms >= max(65., float(rms.max(initial=0)) * .025))
+    if not active.size:
+        raise PipelineError("Azure Speech вернул тишину вместо реплики")
+    if not authored_pause and np.diff(active).max(initial=0) > 65:
+        raise PipelineError("Azure Speech вернул неожиданную паузу дольше 1,3 с внутри реплики")
+    left = max(0, int(active[0]) * step - step)
+    right = min(len(samples), (int(active[-1]) + 2) * step)
+    return pcm[left * 2:right * 2], left
+
+
+def _synthesize(text: str, voice: str, rate: str, output: Path, *,
+                phrases: list[dict] | None = None, **prosody) -> list[dict]:
     import azure.cognitiveservices.speech as sdk
 
     key = os.environ["AZURE_SPEECH_KEY"]
@@ -53,27 +94,57 @@ def _synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
                           "end": start + event.duration.total_seconds()})
 
     synthesizer.synthesis_word_boundary.connect(on_boundary)
-    result = synthesizer.speak_ssml_async(_ssml(text, voice, rate)).get()
-    if result.reason != sdk.ResultReason.SynthesizingAudioCompleted:
-        cancellation = result.cancellation_details
-        category = cancellation.error_code.name if cancellation else result.reason.name
-        raise PipelineError(f"Azure Speech отклонил запрос ({category})")
-    if not words:
-        raise PipelineError("Azure Speech не вернул пословные метки")
-    with wave.open(BytesIO(result.audio_data), "rb") as audio:
-        if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, 24000):
-            raise PipelineError("Azure Speech вернул неожиданный формат WAV")
-    output.write_bytes(result.audio_data)
-    return sorted(words, key=lambda word: word["start"])
+
+    def request(ssml: str) -> bytes:
+        words.clear()
+        result = synthesizer.speak_ssml_async(ssml).get()
+        if result.reason != sdk.ResultReason.SynthesizingAudioCompleted:
+            cancellation = result.cancellation_details
+            category = cancellation.error_code.name if cancellation else result.reason.name
+            raise PipelineError(f"Azure Speech отклонил запрос ({category})")
+        return result.audio_data
+
+    if not phrases:
+        data = request(_ssml(text, voice, rate, **prosody))
+        _pcm(data)
+        output.write_bytes(data)
+        return sorted(words, key=lambda word: word["start"])
+
+    track = bytearray()
+    marks = []
+    for index, phrase in enumerate(phrases):
+        options = {**prosody, "pitch": phrase["pitch"], "style": phrase.get("style", prosody.get("style"))}
+        ssml = _ssml(phrase["text"], voice, phrase["rate"], **options)
+        for attempt in range(2):
+            pcm = _pcm(request(ssml))
+            try:
+                chunk, trimmed = _trim_phrase(pcm, authored_pause=bool(PAUSES.search(phrase["text"])))
+                break
+            except PipelineError as exc:
+                if attempt:
+                    raise PipelineError(f"Реплика {index + 1}: {exc}") from exc
+        start = len(track) / (2 * SAMPLE_RATE)
+        stop = start + len(chunk) / (2 * SAMPLE_RATE)
+        offset = start - trimmed / SAMPLE_RATE
+        for word in sorted(words, key=lambda item: item["start"]):
+            marks.append({**word, "start": min(stop, max(start, word["start"] + offset)),
+                          "end": min(stop, max(start, word["end"] + offset))})
+        track.extend(chunk)
+        if index + 1 < len(phrases):
+            track.extend(bytes(2 * round(SAMPLE_RATE * phrase["pause_ms"] / 1000)))
+    with wave.open(str(output), "wb") as audio:
+        audio.setparams((1, 2, SAMPLE_RATE, 0, "NONE", "not compressed"))
+        audio.writeframes(track)
+    return marks
 
 
-def synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
+def synthesize(text: str, voice: str, rate: str, output: Path, **prosody) -> list[dict]:
     if not configured():
         raise PipelineError("Укажите AZURE_SPEECH_KEY и AZURE_SPEECH_REGION")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", __name__, str(output), voice, rate], input=text,
-            capture_output=True, text=True, timeout=120, check=False,
+            [sys.executable, "-m", __name__, str(output), voice, rate, json.dumps(prosody)], input=text,
+            capture_output=True, text=True, timeout=120 + 15 * len(prosody.get("phrases", [])), check=False,
         )
     except subprocess.TimeoutExpired as exc:
         raise PipelineError("Истекло время запроса Azure Speech") from exc
@@ -88,8 +159,8 @@ def synthesize(text: str, voice: str, rate: str, output: Path) -> list[dict]:
 
 if __name__ == "__main__":
     try:
-        output, voice, rate = sys.argv[1:]
-        words = _synthesize(sys.stdin.read(), voice, rate, Path(output))
+        output, voice, rate, options = sys.argv[1:]
+        words = _synthesize(sys.stdin.read(), voice, rate, Path(output), **json.loads(options))
     except Exception as exc:  # noqa: BLE001 - keep SDK errors and credentials out of logs
         reason = str(exc) if isinstance(exc, PipelineError) else f"Azure Speech: {type(exc).__name__}"
         print(json.dumps({"error": reason}))

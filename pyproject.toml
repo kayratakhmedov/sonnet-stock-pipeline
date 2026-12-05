@@ -17,9 +17,11 @@ dependencies = [
   "numpy>=1.26,<3",
   "opencv-python-headless>=4.10,<5",
   "httpx>=0.28,<1",
+  "jsonschema>=4.20,<5",
   "PyYAML>=6,<7",
   "pydantic>=2.11,<3",
   "python-dotenv>=1.1,<2",
+  "yt-dlp[default]>=2026.1,<2027",
 ]
 
 [project.scripts]
@@ -31,7 +33,12 @@ mms = ["transformers>=4.51,<5"]
 alignment = ["faster-whisper>=1.1,<2"]
 azure = ["azure-cognitiveservices-speech>=1.43,<2"]
 vision = ["open-clip-torch>=2.30,<4"]
-web = ["gradio>=5.40,<6", "huggingface-hub>=0.34,<1"]
+web = [
+  "gradio>=5.40,<6",
+  "huggingface-hub>=0.34,<1",
+  # FastAPI 0.163 calls the logger signature removed in OpenTelemetry 1.46.
+  "opentelemetry-api>=1.44,<1.46",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

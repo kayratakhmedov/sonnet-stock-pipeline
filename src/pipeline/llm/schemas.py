@@ -9,6 +9,7 @@ from ..brief_loader import Language
 
 Text = Annotated[str, Field(min_length=1)]
 Score = Annotated[int, Field(ge=1, le=10)]
+Delivery = Literal["informative", "reassuring", "urgent", "reflective"]
 Illustration = Literal["distance", "shelter", "dog", "card", "end_call", "phone",
                        "laundry", "bowl", "fridge", "shower", "tap"]
 
@@ -17,22 +18,59 @@ class Payload(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class EditorialAccent(Payload):
+    kind: Literal["title", "date", "stat", "steps", "compare", "document", "key_message"]
+    heading: str = Field(min_length=1, max_length=85)
+    value: str = Field(default="", max_length=64)
+    detail: str = Field(default="", max_length=110)
+    rows: list[Annotated[str, Field(min_length=1, max_length=66)]] = Field(default_factory=list, max_length=4)
+    evidence: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def validate_content(self) -> Self:
+        if self.kind in {"date", "stat"} and not all((self.value, self.detail, self.evidence)):
+            raise ValueError("Для даты или числа нужны значение, контекст и точная цитата из источника")
+        if self.kind == "document" and (not self.evidence or len(self.evidence) > 220):
+            raise ValueError("Фрагмент документа требует короткой точной цитаты")
+        if self.kind in {"steps", "compare"} and (
+            len(self.rows) < 2 or self.kind == "compare" and (len(self.rows) != 2 or not self.evidence)
+        ):
+            raise ValueError("Укажите подтверждённые шаги или две сопоставимые позиции")
+        return self
+
+
 class Scene(Payload):
     voiceover: Text
     on_screen_text: Text
     visual_intent: Text
     mood: Text = "news"
+    delivery: Delivery | None = None
     chapter: int | None = Field(default=None, ge=1, le=16)
     takeaway: str = ""
     role: Literal["opening", "point", "example", "recap", "closing"] = "point"
     visual_mode: Literal["footage", "graphics"] = "footage"
     illustration: Illustration | None = None
+    accent: EditorialAccent | None = None
 
     @model_validator(mode="after")
     def short_screen_text(self) -> Self:
         if len(self.on_screen_text.split()) > 5:
             raise ValueError("Экранный текст сцены ограничен пятью словами")
         return self
+
+
+class StoryAngle(Payload):
+    opening: Text
+    question: Text
+    turning_point: Text
+    payoff: Text
+    evidence: list[Text] = Field(max_length=3)
+
+
+class StoryPlan(Payload):
+    angles: list[StoryAngle] = Field(min_length=3, max_length=3)
+    selected: int = Field(ge=0, le=2)
+    reason: Text
 
 
 class Version(Payload):
@@ -162,9 +200,13 @@ class FrameReview(Payload):
     outcome: Literal["pass", "revise"]
     observation: Text
     defects: list[Literal["unsafe_text", "text_overlap", "poor_crop", "generic_template",
-                          "distracting_branding", "wrong_context", "irrelevant_image"]]
+                          "distracting_branding", "wrong_context", "irrelevant_image", "stalled_or_repeated"]]
     correction: str = ""
 
 
 class CompositionReview(Payload):
     frames: list[FrameReview]
+
+
+class FinalVisualReview(VisualReview, CompositionReview):
+    pass

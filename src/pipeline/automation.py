@@ -13,7 +13,8 @@ from tempfile import TemporaryDirectory
 
 from .brief_loader import Brief, load_brief
 from .cost_tracker import CostTracker
-from .files import EditorialHold, PipelineError, read_json, write_json
+from .design_system import LAYOUT
+from .files import EditorialHold, PipelineError, file_sha256, read_json, write_json
 from .footage_stage import audited_script, replacement_footage
 from .packager import description_with_credits, media_credits, package_entry, package_status
 from .production import pipeline_stages
@@ -22,6 +23,8 @@ from .revisions import apply_revision, install_replacement, render_revision
 from .run_store import RunStore
 from .runner import StageContext, execute
 from .settings import Settings
+from .uz_language import display_uz
+from .visual_review import coverage_issues
 
 LOGGER = logging.getLogger(__name__)
 
@@ -143,6 +146,8 @@ def revise(
         label_uz = label
     if re.search(r"[А-Яа-яЁёЎўҚқҒғҲҳ]", label_uz):
         raise PipelineError("Узбекский экранный текст нужно писать латиницей")
+    if snapshot.settings.style.video_layouts.get("uz") == LAYOUT:
+        label_uz = display_uz(label_uz)
     with store.lock(run_id) as run:
         manifest = read_json(run / "package/result.json")
         root = Path(manifest["directory"]).parent
@@ -180,8 +185,14 @@ def revise(
                 if replacement is None:
                     replacement = replacement_footage(context, timeline, scene, note, edits)
                 text = label_uz if entry["language"] == "uz" else label
+                original_shots = [shot.copy() for shot in timeline["scenes"][scene - 1]["shots"]]
+                if timeline.get("layout") == LAYOUT and not replacement and not (label or label_uz):
+                    raise PipelineError("Подходящих кадров для доработки нет. Укажите новый экранный текст.")
                 bounds = apply_revision(timeline, scene, "replace_clip", new_label=text)
-                install_replacement(timeline, scene, replacement, public, f"{key}-edit-{version}")
+                if timeline.get("layout") == LAYOUT and not replacement:
+                    timeline["scenes"][scene - 1]["shots"] = original_shots
+                else:
+                    install_replacement(timeline, scene, replacement, public, f"{key}-edit-{version}")
                 credits = media_credits(timeline, music)
                 body = report["description"].split(f"\n\n{timeline['badge']}\n", 1)[0]
                 description = description_with_credits(body, timeline["badge"], credits)
@@ -195,9 +206,16 @@ def revise(
                 metadata = check(updated, timeline, round(report["qc"]["duration"]), report["alignment"])
                 if metadata["status"] == "fail":
                     raise PipelineError(f"Доработка {key} не прошла QC: {metadata['errors']}")
+                metadata["media_issues"] = coverage_issues(metadata["media_coverage"], snapshot.settings.pipeline.footage)
+                if metadata["media_issues"] and metadata["status"] == "pass":
+                    metadata["status"] = "warn"
                 report.update(revisions=old, version=version, qc=metadata,
                               api_cost=cost.report().model_dump(mode="json"))
-                report["final_audit"]["verdict"] = "needs_human"
+                report["final_audit"].update(mode="manual_edit", verdict="needs_human", history=[],
+                                             changes=[], review_evidence=[], video_sha256=file_sha256(updated),
+                                             media_coverage=metadata["media_coverage"],
+                                             issues=["Эта версия изменена после итогового редакторского аудита",
+                                                     *metadata["media_issues"]])
                 entry["verdict"] = "needs_human"
                 package_entry(draft / key, updated, timeline, report, metadata)
                 write_json(edits / f"{key}.json", timeline)

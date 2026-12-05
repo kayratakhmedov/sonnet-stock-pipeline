@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 
 from pipeline.brief_loader import Brief
-from pipeline.composition import _file_digest, _media_digest, _renderer_digest
-from pipeline.files import EditorialHold, json_digest, read_json, write_json
+from pipeline.composition import _media_digest, _renderer_digest
+from pipeline.files import EditorialHold, file_sha256, json_digest, read_json, write_json
 from pipeline.production import pipeline_stages
 from pipeline.run_store import RunStore
 from pipeline.runner import Stage, execute
@@ -81,7 +81,7 @@ def test_render_only_uses_the_reviewed_composition(tmp_path, outcome, defects):
         return {"renderer_digest": _renderer_digest(), "media_digest": _media_digest(media),
                 "input_digest": "current preview",
                 "versions": [{"language": "ru", "format": "9x16", "timeline": timeline.name,
-                              "timeline_digest": _file_digest(timeline), "reviewed_frames": [45],
+                              "timeline_digest": file_sha256(timeline), "reviewed_frames": [45],
                               "status": "pass", "issues": [], "review": {"frames": [{
                                   "frame": 45, "outcome": outcome, "defects": defects,
                                   "observation": "Заголовок перекрывает субтитры" if outcome == "revise"

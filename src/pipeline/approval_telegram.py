@@ -10,6 +10,7 @@ import httpx
 from pydantic import BaseModel
 
 from .files import PipelineError, read_json, write_json
+from .packager import latest_manifest, package_status
 from .runner import Stage, StageContext
 
 LOGGER = logging.getLogger(__name__)
@@ -20,11 +21,17 @@ class Decision(BaseModel):
     comment: str = ""
     channel: str
     timestamp: str
+    version: int | None = None
 
 
 def save_decision(directory: Path, status: Literal["approved", "revise"],
-                  comment: str = "", channel: str = "web") -> dict:
+                  comment: str = "", channel: str = "web", expected_version: int | None = None) -> dict:
+    manifest = latest_manifest(directory.parent.parent / "output" / directory.name)
+    if status == "approved" and (not manifest or package_status(manifest) != "done"
+                                 or expected_version is not None and manifest["version"] != expected_version):
+        raise PipelineError("Одобрить можно только текущую версию, прошедшую все проверки")
     payload = Decision(status=status, comment=comment, channel=channel,
+                       version=manifest["version"] if manifest else None,
                        timestamp=datetime.now(UTC).isoformat()).model_dump()
     write_json(directory / "approval.json", payload)
     return payload
@@ -66,10 +73,10 @@ def telegram_stage(context: StageContext, directory: Path) -> dict:
         package = Path(manifest["directory"]) / key
         metadata = read_json(package / "metadata.json")
         label = "Черновик · " if entry["verdict"] == "needs_human" else ""
-        buttons = {"inline_keyboard": [[
-            {"text": "Одобрить", "callback_data": f"a:{context.snapshot.run_id}"},
-            {"text": "Переделать", "callback_data": f"r:{context.snapshot.run_id}"},
-        ]]}
+        actions = [{"text": "Переделать", "callback_data": f"r:{context.snapshot.run_id}"}]
+        if package_status(manifest) == "done":
+            actions.insert(0, {"text": "Одобрить", "callback_data": f"a:{context.snapshot.run_id}"})
+        buttons = {"inline_keyboard": [actions]}
         import json
         try:
             with (package / "video.mp4").open("rb") as video:
@@ -106,8 +113,15 @@ def sync_telegram(home: Path) -> int:
         if callback and str(callback.get("message", {}).get("chat", {}).get("id")) == bot.chat:
             action, _, run_id = callback.get("data", "").partition(":")
             if action in {"a", "r"}:
-                with store.lock(run_id) as directory:
-                    save_decision(directory, "approved" if action == "a" else "revise", channel="telegram")
+                try:
+                    with store.lock(run_id) as directory:
+                        save_decision(directory, "approved" if action == "a" else "revise",
+                                      channel="telegram", expected_version=1)
+                except PipelineError as exc:
+                    bot.send("answerCallbackQuery", json={"callback_query_id": callback["id"], "text": str(exc)})
+                    state["offset"] = update["update_id"] + 1
+                    write_json(index, state)
+                    continue
                 bot.send("answerCallbackQuery", json={"callback_query_id": callback["id"]})
                 if action == "r":
                     prompt = bot.send("sendMessage", json={

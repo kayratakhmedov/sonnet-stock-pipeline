@@ -4,11 +4,13 @@ import shutil
 from itertools import pairwise
 from pathlib import Path
 
-from .audio_stage import BED_GAIN, render_mix
+from .audio_stage import BED_GAIN, SPEECH_LEAD, render_mix
+from .design_system import LAYOUT, design_tokens
 from .files import PipelineError, write_json
 from .media import ffmpeg
 from .render import render_video
-from .timeline_builder import FPS, _scene_shots, cuts_between
+from .settings import project_root
+from .timeline_builder import FPS, _scene_shots, cuts_between, editorial_cut_points
 
 
 def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label: str = "") -> tuple[int, int]:
@@ -25,10 +27,20 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
             raise PipelineError("Хук можно заменить только в первой сцене")
         if new_label:
             timeline["hook"] = new_label
+            if timeline.get("footageLeads"):
+                timeline["showOpeningTitle"] = True
         scene["shots"][0]["motion"] = -.8
         return 0, min(60, scene["to"])
     if new_label:
         scene["label"] = new_label
+        if timeline.get("layout") == LAYOUT:
+            accent = scene.get("accent")
+            if accent and accent["kind"] in {"title", "key_message"}:
+                accent["heading"] = new_label
+            elif not accent:
+                scene["accent"] = {"kind": "key_message", "heading": new_label, "value": "",
+                                   "detail": "", "rows": [], "evidence": "", "inFrame": scene["from"],
+                                   "outFrame": min(scene["to"], scene["from"] + FPS * 4)}
     if action == "replace_clip":
         scene["illustration"] = None
         for shot in scene["shots"]:
@@ -36,6 +48,17 @@ def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label:
     elif action == "pace":
         words = [word for word in timeline["words"]
                  if scene["from"] <= round(word["start"] * FPS) < scene["to"]]
+        if timeline.get("footageLeads"):
+            previous = scene["shots"]
+            points = editorial_cut_points(scene["from"], scene["to"], words, len(previous))
+            windows = list(pairwise(points))
+            if len(windows) == len(previous) and all(
+                shot["asset"] and (shot["kind"] == "photo" or right - left <= shot["to"] - shot["from"])
+                for shot, (left, right) in zip(previous, windows, strict=True)
+            ):
+                scene["shots"] = [{**shot, "from": left, "to": right}
+                                  for shot, (left, right) in zip(previous, windows, strict=True)]
+            return scene["from"], scene["to"]
         points = cuts_between(scene["from"], scene["to"], words, [], False, fast=True)
         shots = []
         for index, (left, right) in enumerate(pairwise(points)):
@@ -56,9 +79,15 @@ def install_replacement(timeline: dict, number: int, items: list[dict], public: 
         scene["mediaReason"] = "no_replacement"
         return
     points = [scene["from"], *(shot["to"] for shot in scene["shots"])]
+    if timeline.get("footageLeads"):
+        words = [word for word in timeline["words"]
+                 if scene["from"] <= round(word["start"] * FPS) < scene["to"]]
+        points = editorial_cut_points(scene["from"], scene["to"], words, len(items))
+    matte = (design_tokens(project_root())["color"]["documentary_dark"]
+             if timeline.get("layout") == LAYOUT else None)
     scene["shots"], scene["mediaReason"] = _scene_shots(
         {"items": items, "kind": items[0]["kind"], "reason": "review_replacement"}, points,
-        public, name, timeline["width"], timeline["height"],
+        public, name, timeline["width"], timeline["height"], matte=matte,
     )
 
 
@@ -108,7 +137,8 @@ def reduce_music(original: Path, destination: Path, public: Path, timeline: dict
     """Rebuild the mix with a quieter bed and replace just the audio stream."""
     mix = public / f"{tag}-mix.wav"
     gain = timeline.get("musicGain", BED_GAIN) / 2
-    render_mix(vocal, music, mix, seconds=timeline["frames"] / FPS, speed=speech_speed, gain=gain)
+    render_mix(vocal, music, mix, seconds=timeline["frames"] / FPS, speed=speech_speed, gain=gain,
+               lead=timeline.get("voiceLead", SPEECH_LEAD), speech_length=timeline.get("speechLength"))
     ffmpeg("-loglevel", "error", "-i", str(original), "-i", str(mix), "-map", "0:v",
            "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
            "-movflags", "+faststart", str(destination))

@@ -7,7 +7,7 @@ BRIEF ?= briefs/demo-01.yaml
 .PHONY: setup test smoke-render smoke-voices video demo
 
 setup:
-	$(PYTHON) -m pip install -e '.[dev]'
+	$(PYTHON) -m pip install -e '.[dev,web]'
 	npm ci --prefix renderer
 	npm run --prefix renderer browser
 

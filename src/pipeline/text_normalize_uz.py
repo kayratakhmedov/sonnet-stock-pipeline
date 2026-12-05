@@ -3,6 +3,8 @@
 import re
 from datetime import date
 
+from .uz_language import speech_uz
+
 ONES = ("nol", "bir", "ikki", "uch", "toʻrt", "besh", "olti", "yetti", "sakkiz", "toʻqqiz")
 TENS = ("", "oʻn", "yigirma", "oʻttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "toʻqson")
 MONTHS = ("yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust",
@@ -55,5 +57,5 @@ def normalize(text: str) -> str:
             segment = re.sub(rf"\b{short}\b", long, segment)
         return NUMBERS.sub(speak_number, DATES.sub(speak_date, segment))
 
-    return "".join(segment if PAUSES.fullmatch(segment) else phrase(segment)
+    return "".join(segment if PAUSES.fullmatch(segment) else phrase(speech_uz(segment))
                    for segment in PAUSES.split(text))

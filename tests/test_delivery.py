@@ -1,7 +1,39 @@
 from pipeline.captions import caption_pages
 from pipeline.packager import srt
 from pipeline.revisions import apply_revision
-from pipeline.timeline_builder import cuts_between
+from pipeline.timeline_builder import cuts_between, editorial_cut_points
+
+
+def test_motion_check_distinguishes_a_repeated_fragment_from_a_still():
+    import numpy as np
+
+    from pipeline.qc import repeated_motion
+
+    sample = np.random.default_rng(1).integers(32, 224, (8, 64)).astype(np.float32)
+    assert repeated_motion(np.concatenate([sample, sample])) == 2
+    assert repeated_motion(np.concatenate([sample, sample[::-1]])) is None
+    assert repeated_motion(np.repeat(sample[:1], 16, axis=0)) is None
+
+
+def test_final_repair_preserves_approved_shot_when_search_has_no_replacement(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from pipeline.final_audit import repair
+    from pipeline.llm.schemas import FinalVisualReview, Revision
+
+    monkeypatch.setattr('pipeline.final_audit.replacement_footage', lambda *args: [])
+    timeline = {'hook': 'Opening', 'scenes': [
+        {'from': 0, 'to': 120, 'shots': [{'kind': 'video', 'asset': 'approved.mp4', 'credit': None}]},
+    ]}
+    review = FinalVisualReview(scores=[], scenes=[], frames=[], revisions=[
+        Revision(scene=1, issue='Find a better shot', action='replace_clip'),
+    ])
+    file = tmp_path / 'original.mp4'
+    result, props, _, change, issues = repair(None, file, timeline, tmp_path, tmp_path,
+                                              {'file': file.name}, {}, SimpleNamespace(hook_options=[]), review, 0)
+    assert result == file and props == timeline and change is None
+    assert timeline['scenes'][0]['shots'][0]['asset'] == 'approved.mp4'
+    assert issues == ['Сцена 1: подходящая замена не найдена']
 
 
 def test_subtitles_preserve_display_text_and_timing():
@@ -20,6 +52,20 @@ def test_captions_do_not_show_next_scene_or_hold_through_pause():
 
 def test_cut_planning_avoids_short_tail_when_boundaries_allow():
     assert cuts_between(0, 138, [], [2.0, 2.3, 4.1], False) == [0, 69, 138]
+
+
+def test_editorial_cut_prefers_phrase_boundary_and_preserves_approved_footage():
+    words = [{"text": "Съезд.", "start": .7, "end": 1.25},
+             {"text": "Голосуют", "start": 1.6, "end": 1.9},
+             {"text": "делегаты", "start": 2.05, "end": 2.65}]
+    assert editorial_cut_points(0, 120, words, 2) == [0, 48, 120]
+    current = [{"from": 0, "to": 60, "asset": "hall.mp4", "kind": "video"},
+               {"from": 60, "to": 120, "asset": "vote.mp4", "kind": "video"}]
+    timeline = {"footageLeads": True, "words": words, "scenes": [
+        {"from": 0, "to": 120, "shots": current},
+    ]}
+    apply_revision(timeline, 1, "pace")
+    assert timeline["scenes"][0]["shots"] == current
 
 
 def test_revision_targets_only_one_scene():
@@ -87,9 +133,9 @@ def test_final_audit_rejects_all_graphics_even_with_perfect_scores(tmp_path, mon
 
     from pipeline.brief_loader import Brief
     from pipeline.cost_tracker import CostTracker
-    from pipeline.files import write_json
-    from pipeline.final_audit import CRITERIA, audit_final
-    from pipeline.llm.schemas import Criterion, SceneReview, VisualReview
+    from pipeline.files import file_sha256, write_json
+    from pipeline.final_audit import CRITERIA, audit_final, final_review_issues
+    from pipeline.llm.schemas import Criterion, FinalVisualReview, FrameReview, SceneReview
     from pipeline.run_store import RunStore
     from pipeline.runner import StageContext
     from pipeline.script_writer import _fixture
@@ -106,35 +152,46 @@ def test_final_audit_rejects_all_graphics_even_with_perfect_scores(tmp_path, mon
     decisions = [SceneReview(scene=i, outcome='pass', evidence=scene.voiceover,
                              visual_evidence='Проверка запланированного изображения')
                  for i, scene in enumerate(version.scenes, 1)]
-    perfect = VisualReview(scores=[Criterion(criterion=c, score=10, reason='Test') for c in CRITERIA],
-                           revisions=[], scenes=decisions)
+    perfect = FinalVisualReview(scores=[Criterion(criterion=c, score=10, reason='Test') for c in CRITERIA],
+                                revisions=[], scenes=decisions,
+                                frames=[FrameReview(frame=12, outcome='pass', observation='A graphic', defects=[])])
     timeline = {'cta': version.cta, 'words': [], 'scenes': [
         {'visualMode': 'footage', 'shots': [
             {'from': i * 150, 'to': (i + 1) * 150, 'kind': 'kinetic', 'asset': None},
         ]} for i, scene in enumerate(version.scenes)
     ]}
     (run / 'qc').mkdir()
+    (run / 'render').mkdir()
     (run / 'final_audit').mkdir()
+    video = run / 'render/ru.mp4'
+    video.write_bytes(b'encoded fixture')
+    inspected = [{'frame': 12, 'label': 'test'}]
     write_json(run / 'qc' / 'ru.json', timeline)
     context.results.update(
         script_audit={'script': script.model_dump(), 'audit': {'status': 'pass', 'history': [
             {'languages': [{'language': 'ru', 'selected_hook': 0, 'hook_reason': 'Test',
                             'scores': [], 'corrections': [], 'scenes': [s.model_dump() for s in decisions]}]},
         ]}},
-        editor={'status': 'pass', 'history': [perfect.model_dump()]},
+        editor={'status': 'pass', 'history': [perfect.model_dump(exclude={'frames'})]},
         footage={'providers': []},
         music={'versions': [{'language': 'ru', 'provider': 'edge'}]},
         qc={'versions': [{'file': 'ru.mp4', 'path': 'render/ru.mp4', 'language': 'ru',
-                          'timeline': 'ru.json', 'sheet': 'sheet.jpg', 'checks': [{'status': 'pass'}]}]},
+                          'timeline': 'ru.json', 'evidence': ['sheet.jpg'], 'inspected_frames': inspected,
+                          'video_sha256': file_sha256(video), 'checks': [{'status': 'pass', 'errors': []}]}]},
     )
 
     class Auditor:
         def ask(self, role, prompt, payload, schema, *, images):
             assert payload['coverage']['frames']['video'] == 0
+            assert payload['frames'] == inspected and images == [run / 'qc/sheet.jpg']
             return perfect
 
     monkeypatch.setattr('pipeline.final_audit.Claude', lambda *args: Auditor())
     entry, = audit_final(context, run / 'final_audit')['versions']
+    assert entry['review_evidence'][0]['video_sha256'] == file_sha256(video)
+    issues = final_review_issues(perfect, timeline, [*inspected, {'frame': 29}], {'errors': []},
+                                 {'minimum_score': 7, 'minimum_mean': 8})
+    assert any('каждый показанный кадр' in issue for issue in issues)
     assert entry['verdict'] == 'needs_human'
     assert 'Недостаточно времени с видео или фото' in entry['issues']
     assert entry['history'][0]['scores'][0]['score'] == 10

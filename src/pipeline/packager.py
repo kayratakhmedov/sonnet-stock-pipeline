@@ -4,9 +4,10 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 from .captions import caption_pages
-from .files import PipelineError, read_json, write_json
+from .files import PipelineError, file_sha256, read_json, write_json
 from .footage_stage import audited_script
 from .media import ffmpeg
 from .runner import Stage, StageContext
@@ -53,8 +54,10 @@ def media_credits(timeline: dict, music: dict) -> list[dict]:
 
 def description_with_credits(body: str, badge: str, credits: list[dict]) -> str:
     reference = "\n".join(
-        f"{credit.get('author') or credit.get('provider')}: {credit.get('page') or credit.get('license_url')}"
-        + (f" · {credit['license_url']} · {credit['changes']}" if credit.get("changes") else "")
+        " · ".join(dict.fromkeys(value for value in (
+            credit.get("author") or credit.get("provider"), credit.get("page"),
+            credit.get("license_url"), credit.get("changes"),
+        ) if value))
         for credit in credits
     )
     return f"{body}\n\n{badge}\n{reference}"
@@ -63,6 +66,11 @@ def description_with_credits(body: str, badge: str, credits: list[dict]) -> str:
 def package_status(manifest: dict) -> str:
     versions = manifest["versions"]
     return "done" if versions and all(entry["verdict"] in {"good", "excellent"} for entry in versions) else "draft"
+
+
+def latest_manifest(output: Path) -> dict | None:
+    manifests = [path for path in output.glob("v*/manifest.json") if path.parent.name[1:].isdigit()]
+    return read_json(max(manifests, key=lambda path: int(path.parent.name[1:]))) if manifests else None
 
 
 def package(context: StageContext, _directory: Path) -> dict:
@@ -82,6 +90,9 @@ def package(context: StageContext, _directory: Path) -> dict:
             if entry["metrics"]["status"] == "fail":
                 raise PipelineError(f"QC не пройден для {entry['language']}")
             lang = entry["language"]
+            video = context.run_dir / entry["path"]
+            if entry.get("video_sha256") and file_sha256(video) != entry["video_sha256"]:
+                raise PipelineError(f"Файл {lang} изменился после итогового аудита")
             aspect = entry["format"]
             key = lang if aspect == "9x16" else f"{lang}-{aspect}"
             version = next(version for version in script.versions if version.language == lang)
@@ -92,6 +103,10 @@ def package(context: StageContext, _directory: Path) -> dict:
             description = description_with_credits(body, timeline["badge"], credits)
             metadata = {
                 "id": context.snapshot.run_id, "language": lang, "format": aspect,
+                "layout": timeline.get("layout", "classic"),
+                "layout_version": timeline.get("layoutVersion"),
+                "organization": timeline.get("organization"),
+                "ai_disclosure": timeline["badge"],
                 "title": version.title, "description": description, "hashtags": version.hashtags,
                 "platforms": {
                     "youtube": {"title": version.title, "description": description,
@@ -102,15 +117,24 @@ def package(context: StageContext, _directory: Path) -> dict:
                                  "hashtags": version.hashtags},
                 },
                 "credits": credits, "voice": voices[lang]["provider"],
+                "voice_id": voices[lang].get("voice_id"), "voice_delivery": voices[lang].get("delivery", []),
+                "footage_search": [{"scene": row["scene"], "attempts": row["search"]}
+                                    for row in context.results["footage"]["scenes"] if row.get("search")],
                 "alignment": voices[lang]["alignment"], "api_cost": media_cost,
                 "cost_scope": "whole_run", "qc": entry["metrics"],
                 "final_audit": {key: entry[key] for key in (
                     "mode", "verdict", "history", "changes", "issues", "media_coverage", "media_source", "model",
+                    "video_sha256", "review_evidence",
                 ) if key in entry},
                 "created_at": datetime.now(UTC).isoformat(),
                 "time": {"render_seconds_all_versions": context.results["render"]["seconds"]},
             }
-            package_entry(draft / key, context.run_dir / entry["path"], timeline, metadata, entry["metrics"])
+            package_entry(draft / key, video, timeline, metadata, entry["metrics"])
+            if frames := entry.get("review_evidence"):
+                with ZipFile(draft / key / "audit_frames.zip", "w") as archive:
+                    for name in frames[-1]["contact_sheets"]:
+                        path = context.run_dir / name
+                        archive.write(path, path.name)
             shutil.copyfile(context.run_dir / "script_audit/script_audit.json", draft / key / "script_audit.json")
             shutil.copyfile(context.run_dir / "script_audit/fact_check.json", draft / key / "fact_check.json")
             write_json(draft / key / "final_audit.json", metadata["final_audit"])

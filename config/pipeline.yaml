@@ -1,11 +1,18 @@
 tts:
-  provider: auto
-  fallback_chain: [edge, gemini, mms]
-  rate: "+8%"
+  provider: azure
+  fallback_chain: []
+  mock_provider: auto
+  rate: "+0%"
   azure:
+    automatic_delivery: true
     voices:
       uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
-      ru: {female: ru-RU-SvetlanaNeural, male: ru-RU-DmitryNeural}
+      ru: {female: 'ru-RU-Masha:MAI-Voice-2-Flash', male: ru-RU-DmitryNeural}
+    prosody:
+      'ru-RU-Masha:MAI-Voice-2-Flash': {rate: '+2%'}
+      uz-UZ-MadinaNeural: {pitch: '-2%'}
+    delivery_styles:
+      'ru-RU-Masha:MAI-Voice-2-Flash': {reassuring: caringempathy, urgent: serious, reflective: reflective}
   edge:
     voices:
       uz: {female: uz-UZ-MadinaNeural, male: uz-UZ-SardorNeural}
@@ -17,6 +24,12 @@ tts:
     models:
       uz: facebook/mms-tts-uzb-script_cyrillic
       ru: facebook/mms-tts-rus
+
+editing:
+  opening_seconds: 0.18
+  closing_seconds: 1.3
+  max_speech_speed: 1.12
+  music_gain: 0.18
 
 license_guard:
   enabled: false
@@ -76,7 +89,11 @@ llm:
       batch_multiplier: "0.5"
 
 footage:
-  providers: [pexels, pixabay, coverr]
+  providers: [pexels, pixabay, coverr, commons]
+  web:
+    enabled: true
+    max_candidates: 6
+    official_domain: gov.uz
   min_score: 8
   min_craft_score: 8
   minimum_media_fraction: 0.65
