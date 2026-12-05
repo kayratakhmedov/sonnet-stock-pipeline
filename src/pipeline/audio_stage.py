@@ -313,7 +313,9 @@ def mix_audio(context: StageContext, directory: Path) -> dict:
             adjusted.append({"start": scene["start"] / speed + lead,
                              "end": scene["end"] / speed + lead, "words": words})
         output.append({**voice, **timing, "path": mixed.name, "scenes": adjusted})
-    return {"versions": output, "credit": credit, "bpm": bpm, "music_file": None if music.parent == directory else str(music)}
+    return {"versions": output, "credit": credit, "bpm": bpm,
+            "music_file": None if music.parent == directory else str(music),
+            "music_synthetic": bool(credit.get("synthetic"))}
 
 
 AUDIO_STAGES = (

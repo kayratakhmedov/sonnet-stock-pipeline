@@ -123,6 +123,7 @@ def package(context: StageContext, _directory: Path) -> dict:
                 "alignment": voices[lang]["alignment"], "api_cost": media_cost,
                 "cost_scope": "whole_run", "qc": entry["metrics"],
                 "editorial_warnings": editorial_warnings(context.run_dir),
+                "music_synthetic": context.results["music"].get("music_synthetic", False),
                 "final_audit": {key: entry[key] for key in (
                     "mode", "verdict", "history", "changes", "issues", "media_coverage", "media_source", "model",
                     "video_sha256", "review_evidence",

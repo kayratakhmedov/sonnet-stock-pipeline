@@ -1,1 +1,14 @@
+# Curated, licensed instrumental tracks; the best source of music for the pipeline.
+# Put the audio file next to this index and describe it here, for example:
+#   - file: forward-motion.mp3
+#     title: Forward Motion
+#     author: Composer Name
+#     provider: pixabay_music        # or epidemic_sound, artlist, youtube_audio_library
+#     page: https://pixabay.com/music/...
+#     license_url: https://pixabay.com/service/license-summary/
+#     bpm: 112                        # 96-132
+#     mood: news                      # news, corporate, neutral or upbeat
+#     duration: 148                   # seconds; tracks of half the video length are extended
+# Without tracks the pipeline tries Coverr (COVERR_API_KEY), then Openverse (CC0/CC BY), and only
+# then generates its own underscore, which the package marks as music_synthetic.
 tracks: []
