@@ -10,7 +10,14 @@ from .files import PipelineError, write_json
 from .media import ffmpeg
 from .render import render_video
 from .settings import project_root
-from .timeline_builder import FPS, _scene_shots, cuts_between, editorial_cut_points
+from .timeline_builder import (
+    FPS,
+    _scene_shots,
+    cuts_between,
+    editorial_cut_points,
+    item_frames,
+    paced_cut_points,
+)
 
 
 def apply_revision(timeline: dict, scene_number: int, action: str, *, new_label: str = "") -> tuple[int, int]:
@@ -82,7 +89,8 @@ def install_replacement(timeline: dict, number: int, items: list[dict], public: 
     if timeline.get("footageLeads"):
         words = [word for word in timeline["words"]
                  if scene["from"] <= round(word["start"] * FPS) < scene["to"]]
-        points = editorial_cut_points(scene["from"], scene["to"], words, len(items))
+        points = paced_cut_points(scene["from"], scene["to"], words, [item_frames(item) for item in items],
+                                  round(2.6 * FPS))
     matte = (design_tokens(project_root())["color"]["documentary_dark"]
              if timeline.get("layout") == LAYOUT else None)
     scene["shots"], scene["mediaReason"] = _scene_shots(

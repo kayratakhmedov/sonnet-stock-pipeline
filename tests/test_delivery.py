@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 from pipeline.captions import caption_pages
 from pipeline.packager import srt
 from pipeline.revisions import apply_revision
@@ -52,6 +54,21 @@ def test_captions_do_not_show_next_scene_or_hold_through_pause():
 
 def test_cut_planning_avoids_short_tail_when_boundaries_allow():
     assert cuts_between(0, 138, [], [2.0, 2.3, 4.1], False) == [0, 69, 138]
+
+
+def test_paced_cuts_follow_speech_and_never_outrun_a_clip():
+    from pipeline.timeline_builder import paced_cut_points
+
+    words = [{"text": text, "start": i * .5, "end": i * .5 + .4} for i, text in enumerate(
+        ["Метро.", "Новая", "линия", "откроется", "весной,", "и", "поезда", "будут", "ходить", "чаще.", "Это", "сократит", "дорогу."])]
+    points = paced_cut_points(0, 240, words, [None, None, None, None], 78)
+    lengths = [right - left for left, right in pairwise(points)]
+    assert len(points) == 4 and all(length >= 39 for length in lengths)
+    assert set(points[1:-1]) <= {round(word["start"] * 30) for word in words} | {round(word["end"] * 30) for word in words}
+    # A 1.5 s first clip cannot carry an 8 s scene alone: the next clip takes over in time.
+    short = paced_cut_points(0, 240, words, [45, 300], 300)
+    assert len(short) == 3 and short[1] <= 45 + 15
+    assert paced_cut_points(0, 240, words, [None], 78) == [0, 240]
 
 
 def test_editorial_cut_prefers_phrase_boundary_and_preserves_approved_footage():
@@ -114,7 +131,7 @@ def test_storyboard_requires_a_unique_judgment_for_every_scene():
     assert issues[1] == 'Сцена 3: Show a safe distance.'
 
 
-def test_short_movie_tail_uses_graphics_without_freezing_footage(tmp_path, monkeypatch):
+def test_short_movie_tail_rests_briefly_then_hands_over_to_graphics(tmp_path, monkeypatch):
     from pipeline.timeline_builder import _scene_shots
 
     monkeypatch.setattr('pipeline.timeline_builder._asset_duration', lambda path: 2.0)
@@ -122,8 +139,9 @@ def test_short_movie_tail_uses_graphics_without_freezing_footage(tmp_path, monke
     source = {'kind': 'video', 'path': 'source.webm', 'credit': {'provider': 'commons_demo', 'id': 'tap'}}
     shots, reason = _scene_shots({'kind': 'video', 'items': [source], 'reason': 'curated_demo'},
                                  [0, 60, 120, 180], tmp_path, 'test', 1080, 1920)
+    # A clip may rest on its last frame for at most half a second, never loop or stretch.
     assert [(shot['kind'], shot['from'], shot['to']) for shot in shots] == [
-        ('video', 0, 58), ('kinetic', 58, 180),
+        ('video', 0, 73), ('kinetic', 73, 180),
     ]
     assert reason == 'video_ends_before_scene' and shots[1]['asset'] is None
 

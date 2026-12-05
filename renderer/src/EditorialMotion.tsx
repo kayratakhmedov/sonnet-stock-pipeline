@@ -56,23 +56,59 @@ const Plate = ({accent, scale}: {accent: Accent; scale: number}) => {
   </AbsoluteFill>;
 };
 
-const Footage = ({scene}: {scene:Timeline['scenes'][number]}) =>
-  <AbsoluteFill style={{background:color.documentary_dark}}>
+type Shot = Timeline['scenes'][number]['shots'][number];
+
+// Subtle camera move per shot: push in, pull out, drift or hold still, varied from shot to shot
+// and never on every shot. Photos always move a little so a still never reads as a frozen video.
+const Moving = ({shot, children}: {shot: Shot; children: React.ReactNode}) => {
+  const frame = useCurrentFrame();
+  const length = Math.max(1, shot.to - shot.from - 1);
+  const motion = shot.kind === 'photo' && !shot.motion ? .6 : shot.motion;
+  const reach = shot.kind === 'photo' ? .07 : .035;
+  const progress = interpolate(frame, [0, length], [0, 1], {extrapolateLeft:'clamp',extrapolateRight:'clamp'});
+  const zoom = motion >= 0 ? 1 + reach * Math.abs(motion) * progress : 1 + reach * Math.abs(motion) * (1 - progress);
+  const drift = Math.abs(motion) < .5 ? (motion || 0) * 40 * (progress - .5) : 0;
+  return <AbsoluteFill style={{transform:`scale(${zoom}) translateX(${drift}px)`}}>{children}</AbsoluteFill>;
+};
+
+const Footage = ({scene, scale, heading}: {scene:Timeline['scenes'][number]; scale: number; heading: string}) =>
+  <AbsoluteFill style={{background:color.documentary_dark, overflow:'hidden'}}>
     {scene.shots.map(shot => {
-      if (!shot.asset) return null;
+      const length = shot.to - shot.from;
+      if (!shot.asset) {
+        // No usable picture for this stretch: show the scene's line as a typographic card rather
+        // than an empty dark frame. Planned graphics scenes draw their own accent instead.
+        if (scene.visualMode === 'graphics' && scene.accent) return null;
+        return <Sequence key={shot.from} from={shot.from-scene.from} durationInFrames={length}>
+          <Plate scale={scale} accent={{kind:'title',heading,value:'',detail:'',rows:[],evidence:'',
+            inFrame:0,outFrame:length}}/>
+        </Sequence>;
+      }
       const props = {src:staticFile(shot.asset),style:{width:'100%',height:'100%',objectFit:'cover' as const}};
-      return <Sequence key={shot.from} from={shot.from-scene.from} durationInFrames={shot.to-shot.from}>
-        {shot.kind==='photo' ? <Img {...props}/> : <OffthreadVideo {...props} muted
-          endAt={shot.to-shot.from}/>}
+      return <Sequence key={shot.from} from={shot.from-scene.from} durationInFrames={length}>
+        <Moving shot={shot}>
+          {shot.kind==='photo' ? <Img {...props}/> : <OffthreadVideo {...props} muted endAt={length}/>}
+        </Moving>
       </Sequence>;
     })}
   </AbsoluteFill>;
+
+// A headline or tag that rises in over 200 ms and fades out at the end of its time on screen.
+const Reveal = ({length, children}: {length: number; children: React.ReactNode}) => {
+  const frame = useCurrentFrame();
+  const opacity = interpolate(frame, [0, 6, length - 6, length], [0, 1, 1, 0],
+    {extrapolateLeft:'clamp',extrapolateRight:'clamp'});
+  const rise = interpolate(frame, [0, 6], [18, 0], {extrapolateLeft:'clamp',extrapolateRight:'clamp'});
+  return <div style={{opacity, transform:`translateY(${rise}px)`}}>{children}</div>;
+};
 
 export const EditorialMotion = ({timeline}: {timeline: Timeline}) => {
   const frame = useCurrentFrame();
   const scale = Math.min(timeline.width/1080,timeline.height/1920);
   const margin = {left:safe.left*scale,right:(1080-safe.right)*scale};
   const active = timeline.scenes.find(scene => scene.from <= frame && frame < scene.to);
+  const shot = active?.shots.find(item => item.from <= frame && frame < item.to);
+  const credit = {ru:'Видео: ', uz:'Video: '}[timeline.lang];
   const caption = timeline.captionPages?.find(page => page.start*30 <= frame && frame < page.end*30);
   const organization = timeline.organization;
   const identification = organization?.asset || organization?.demo_mark;
@@ -84,7 +120,7 @@ export const EditorialMotion = ({timeline}: {timeline: Timeline}) => {
     <FontBarrier fonts={timeline.fonts}/>
     {timeline.audio && <Audio src={staticFile(timeline.audio)}/>}
     {timeline.scenes.map((scene,index) => <Sequence key={scene.from} from={scene.from} durationInFrames={scene.to-scene.from}>
-      <Footage scene={scene}/>
+      <Footage scene={scene} scale={scale} heading={index === 0 ? timeline.hook : scene.label}/>
       {scene.accent && (scene.visualMode === 'graphics'
         ? <Plate accent={scene.accent} scale={scale}/>
         : <Sequence from={scene.accent.inFrame-scene.from} durationInFrames={scene.accent.outFrame-scene.accent.inFrame}>
@@ -94,13 +130,16 @@ export const EditorialMotion = ({timeline}: {timeline: Timeline}) => {
                 padding:'6px 14px'}}>{scene.accent.heading}</span>
             </div>
           </Sequence>)}
-      {index===0 && !scene.accent &&
-        (timeline.showOpeningTitle || !timeline.footageLeads || !scene.shots[0]?.asset) &&
-        <Sequence durationInFrames={Math.min(75,scene.to-scene.from)}>
+      {index===0 && !scene.accent && scene.shots[0]?.asset &&
+        <Sequence durationInFrames={Math.min(78,scene.to-scene.from)}>
+        {/* The hook is the headline of the first 2.6 s: the news itself, over the first picture. */}
         <div style={{position:'absolute',...margin,top:785*scale,fontWeight:700,
-          fontSize:font.headline[0]*scale,lineHeight:1.09,textWrap:'balance'}}>
-          <span style={{background:scrim,padding:'6px 14px',boxDecorationBreak:'clone',
-            WebkitBoxDecorationBreak:'clone'}}>{timeline.hook}</span>
+          fontSize:font.headline[1]*scale,lineHeight:1.06,textWrap:'balance'}}>
+          <Reveal length={Math.min(78,scene.to-scene.from)}>
+            <div style={{height:6*scale,width:72*scale,background:color.nav_active_underline,marginBottom:14*scale}}/>
+            <span style={{background:scrim,padding:'6px 14px',boxDecorationBreak:'clone',
+              WebkitBoxDecorationBreak:'clone'}}>{timeline.hook}</span>
+          </Reveal>
         </div>
       </Sequence>}
     </Sequence>)}
@@ -118,6 +157,11 @@ export const EditorialMotion = ({timeline}: {timeline: Timeline}) => {
       color:color.paper,background:scrim,fontSize:font.ai_disclosure[0]*scale,padding:'5px 10px',lineHeight:1.15}}>
       <b style={{marginRight:10*scale}}>{video.ai_disclosure_icon[timeline.lang]}</b>{video.ai_disclosure[timeline.lang]}
     </div>
+    {shot?.sourceLabel && !closing && <div style={{position:'absolute',...margin,
+      top:((identification?310:safe.top)+62)*scale,width:'fit-content',color:color.paper,background:scrim,
+      fontSize:font.ai_disclosure[0]*scale,padding:'5px 10px',lineHeight:1.15,opacity:.92}}>
+      {credit}{shot.sourceLabel}
+    </div>}
     {caption && !closing && <div style={{position:'absolute',...margin,bottom:(1920-safe.bottom)*scale,
       color:color.paper,fontWeight:600,fontSize:captionSize*scale,lineHeight:1.12,textWrap:'balance',
       overflowWrap:'anywhere'}}>

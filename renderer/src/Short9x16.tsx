@@ -9,7 +9,8 @@ import {EditorialShort} from './EditorialShort';
 import {EditorialMotion} from './EditorialMotion';
 
 type Word = {text: string; start: number; end: number; scene?: number};
-type Shot = {from: number; to: number; asset: string | null; kind: string; motion: number};
+type Shot = {from: number; to: number; asset: string | null; kind: string; motion: number;
+  sourceLabel?: string | null};
 type Scene = {from: number; to: number; label: string; shots: Shot[];
   chapter?: number | null; illustration?: Illustration | null;
   visualMode?: 'graphics' | 'footage';

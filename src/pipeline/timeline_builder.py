@@ -99,6 +99,67 @@ def editorial_cut_points(start: int, end: int, words: list[dict], source_count: 
     return [start, min(candidates)[2], end] if candidates else [start, end]
 
 
+MIN_SHOT = 39  # 1.3 s: shorter shots read as flicker in a news cut.
+HOLD = 15  # 0.5 s: the most a clip may rest on its last frame before the next cut.
+
+
+def item_frames(item: dict) -> int | None:
+    """How many frames a clip can supply; photos and unknown files are not limited."""
+    if item.get("kind") == "photo":
+        return None
+    if window := item.get("source_window"):
+        return int((window[1] - window[0]) * FPS)
+    try:
+        return int(_asset_duration(Path(item["path"])) * FPS) - 2
+    except (PipelineError, OSError, KeyError, ValueError):
+        return None
+
+
+def paced_cut_points(start: int, end: int, words: list[dict], lengths: list[int | None],
+                     shot_frames: int) -> list[int]:
+    """Cut a scene into shots of about shot_frames at speech boundaries, within each clip's length.
+
+    Cuts land between words, preferably at a phrase end or an audible pause, never inside a word.
+    A scene gets more of its clips when the first ones are too short to carry it.
+    """
+    if len(lengths) < 2 or end - start < 2 * MIN_SHOT:
+        return [start, end]
+
+    def capacity(length: int | None) -> int:
+        return end - start if length is None else length + HOLD
+
+    total = end - start
+    count = max(1, min(len(lengths), round(total / max(MIN_SHOT, shot_frames))))
+    while count < len(lengths) and sum(capacity(length) for length in lengths[:count]) < total:
+        count += 1
+    count = min(count, total // MIN_SHOT)
+    if count < 2:
+        return [start, end]
+    boundaries = set()
+    preferred = set()
+    for previous, word in pairwise(words):
+        frame = round(word["start"] * FPS)
+        boundaries.add(frame)
+        if previous["text"].endswith((".", "?", "!", "…", ",", ":", ";")) or word["start"] - previous["end"] >= .18:
+            preferred.add(frame)
+    for word in words:
+        boundaries.add(round(word["end"] * FPS))
+    points = [start]
+    for index in range(1, count):
+        previous = points[-1]
+        later = count - index
+        latest = min(previous + capacity(lengths[index - 1]), end - MIN_SHOT * later)
+        if latest < previous + MIN_SHOT:
+            break
+        target = min(max(start + total * index / count, previous + MIN_SHOT), latest)
+        options = [frame for frame in boundaries if previous + MIN_SHOT <= frame <= latest]
+        if not options:
+            # No speech boundary fits this clip: cut at its end rather than leave an empty frame.
+            options = [latest]
+        points.append(min(options, key=lambda frame: (abs(frame - target) - (9 if frame in preferred else 0), frame)))
+    return [*points, end]
+
+
 def _prepare_asset(item: dict, public: Path, name: str, kind: str, seconds: float,
                    width: int, height: int, *, matte: str | None = None) -> str:
     source = Path(item["path"])
@@ -115,13 +176,14 @@ def _prepare_asset(item: dict, public: Path, name: str, kind: str, seconds: floa
     if kind == "video":
         source_length = _asset_duration(source)
         available = window[1] - window[0] if window else source_length
-        if seconds > available + .04:
+        if seconds > available + HOLD / FPS + .04:
             raise PipelineError("Видеофрагмент короче запланированного кадра")
         if window:
             start = window[0]
         else:
-            start, focus = best_segment(source, source_length, seconds, item.get("focus_x", .5))
+            start, focus = best_segment(source, source_length, min(seconds, available), item.get("focus_x", .5))
             start = min(start, max(0., source_length - seconds - .03))
+            available = source_length - start
     crop_retention = min((stream["width"] / stream["height"]) / (width / height),
                          (width / height) / (stream["width"] / stream["height"]))
     framing = filters(width, height, focus)
@@ -143,9 +205,13 @@ def _prepare_asset(item: dict, public: Path, name: str, kind: str, seconds: floa
     if kind == "photo":
         ffmpeg("-loglevel", "error", "-i", str(source), "-frames:v", "1", "-vf", framing, str(target))
         return target.name
+    # Read only the reviewed window: past its end the source cuts to a shot nobody reviewed.
+    used = min(seconds, available)
+    hold = max(.15, seconds - used + .1)
     ffmpeg(
         "-loglevel", "error", "-ss", str(start), "-i", str(source), "-an",
-        "-vf", f"{framing},{GRADE},fps=30,tpad=stop_mode=clone:stop_duration=0.15",
+        "-vf", f"trim=duration={used:.3f},setpts=PTS-STARTPTS,{framing},{GRADE},fps=30,"
+               f"tpad=stop_mode=clone:stop_duration={hold:.3f}",
         "-t", str(seconds + .034), "-c:v", "libx264", "-preset", "veryfast",
         "-pix_fmt", "yuv420p", *COLOR_TAGS, str(target),
     )
@@ -179,7 +245,8 @@ def _scene_shots(footage: dict, points: list[int], public: Path, prefix: str,
                 window = item.get("source_window")
                 if kind == "video":
                     source_length = window[1] - window[0] if window else _asset_duration(Path(item["path"]))
-                    actual_end = min(right, left + max(1, int(source_length * FPS) - (0 if window else 2)))
+                    supply = max(1, int(source_length * FPS) - (0 if window else 2))
+                    actual_end = min(right, left + supply + HOLD)
                 if matte:
                     asset = _prepare_asset(item, public, name, kind, (actual_end - left) / FPS,
                                            width, height, matte=matte)
@@ -187,8 +254,11 @@ def _scene_shots(footage: dict, points: list[int], public: Path, prefix: str,
                     asset = _prepare_asset(item, public, name, kind, (actual_end - left) / FPS, width, height)
                 credit = dict(item["credit"])
                 if window:
-                    credit["source_end_sec"] = round(window[0] + (actual_end - left) / FPS, 3)
+                    credit["source_end_sec"] = round(min(window[1], window[0] + (actual_end - left) / FPS), 3)
                 shot.update(kind=kind, asset=asset, credit=credit)
+                if item.get("documentary") or credit.get("provider") in {"youtube", "instagram", "telegram", "web"}:
+                    # Real coverage is credited on screen, as news desks do with agency pictures.
+                    shot["sourceLabel"] = credit.get("author") or urlsplit(credit.get("page", "")).hostname or ""
                 if actual_end < right:
                     shots.append({**shot, "to": actual_end})
                     shot = {**shot, "from": actual_end, "kind": "kinetic", "asset": None, "credit": None}
@@ -236,7 +306,9 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
             raise PipelineError("Последняя фраза озвучки пересекает финальную карточку")
         words.extend(scene_words)
         if editorial_edit:
-            points = editorial_cut_points(start, next_end, scene_words, len(footage["items"]))
+            shot_frames = round(float(snapshot.settings.pipeline.footage.get("shot_seconds", 2.6)) * FPS)
+            points = paced_cut_points(start, next_end, scene_words,
+                                      [item_frames(item) for item in footage["items"]], shot_frames)
         elif footage["kind"] == "photo" and footage["items"]:
             points = [start, next_end]
         else:
