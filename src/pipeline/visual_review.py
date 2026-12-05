@@ -1,8 +1,11 @@
 """Coverage and review checks shared by storyboard and final audit."""
 
 from collections import defaultdict
+from pathlib import Path
 
-from .llm.schemas import Criterion, VisualReview
+from PIL import Image, ImageDraw, ImageOps
+
+from .llm.schemas import CompositionReview, Criterion, VisualReview
 
 
 def score_issues(scores: list[Criterion], rubric: dict) -> list[str]:
@@ -58,3 +61,28 @@ def visual_review_issues(review: VisualReview, count: int) -> list[str]:
     issues.extend(f"Сцена {item.scene}: {item.correction or item.evidence}"
                   for item in review.scenes if item.outcome != "pass")
     return issues
+
+
+def contact_sheets(directory: Path, stem: str, samples: list[dict]) -> list[Path]:
+    paths = []
+    for offset in range(0, len(samples), 4):
+        group = samples[offset:offset + 4]
+        sheet = Image.new("RGB", (720, 1104), "#172a43")
+        draw = ImageDraw.Draw(sheet)
+        for index, sample in enumerate(group):
+            x, y = index % 2 * 360, index // 2 * 552
+            with Image.open(sample["file"]) as source:
+                frame = ImageOps.contain(source.convert("RGB"), (350, 522))
+                sheet.paste(frame, (x + (360 - frame.width) // 2, y + (522 - frame.height) // 2))
+            draw.text((x + 14, y + 525), f"{sample['frame']} · {sample['label']}", fill="white")
+        output = directory / f"{stem}-review-{len(paths) + 1}.jpg"
+        sheet.save(output, quality=90)
+        paths.append(output)
+    return paths
+
+
+def frame_review_issues(review: CompositionReview, frames: list[int]) -> list[str]:
+    if sorted(item.frame for item in review.frames) != sorted(frames):
+        return ["Проверка монтажа должна охватывать каждый показанный кадр ровно один раз"]
+    return [f"Кадр {item.frame} · {item.correction or item.observation}"
+            for item in review.frames if item.outcome == "revise" or item.defects]

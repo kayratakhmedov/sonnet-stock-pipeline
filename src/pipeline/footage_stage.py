@@ -16,6 +16,7 @@ from pydantic import Field
 
 from .files import PipelineError, read_yaml, write_json
 from .footage.base import Asset, StockProvider, download
+from .footage.commons import Commons
 from .footage.coverr import Coverr
 from .footage.pexels import Pexels
 from .footage.pixabay import Pixabay
@@ -31,7 +32,7 @@ from .settings import project_root
 from .uz_language import search_key
 
 LOGGER = logging.getLogger(__name__)
-ADAPTERS = {cls.name: cls for cls in (Pexels, Pixabay, Coverr, Storyblocks)}
+ADAPTERS = {cls.name: cls for cls in (Pexels, Pixabay, Coverr, Commons, Storyblocks)}
 RATING_PROMPT = """Rate every indexed asset independently. Relevance score measures the visible
 subject and exact action or situation described by the narration. Set shows_required_action only
 with concrete visual evidence. Craft score measures clarity, purposeful composition, light, color
@@ -165,6 +166,16 @@ def _editorial_rejection(rating: Rating, settings: dict) -> str | None:
     return None
 
 
+def _available_adapters(settings: dict) -> list[tuple[type[StockProvider], str]]:
+    adapters = []
+    for name in settings.get("providers", ["pexels", "pixabay", "coverr"]):
+        adapter = ADAPTERS.get(name)
+        key = os.getenv(f"{name.upper()}_API_KEY", "")
+        if adapter and (key or not adapter.requires_key):
+            adapters.append((adapter, key))
+    return adapters
+
+
 def _rank_batch(writer: Claude, scripted: Scene, assets: list[Asset], cache: Path,
                 directory: Path, number: int, photo: bool, batch: int) -> list[tuple[Rating, Asset, Path]]:
     work = directory / f"scene-{number}-{'photo' if photo else 'video'}-{batch}"
@@ -179,7 +190,10 @@ def _rank_batch(writer: Claude, scripted: Scene, assets: list[Asset], cache: Pat
                 stream = next(s for s in meta["streams"] if s["codec_type"] == "video")
                 if min(stream["width"], stream["height"]) < 1080:
                     continue
-                asset = asset.model_copy(update={"duration": float(meta["format"]["duration"])})
+                length = float(meta["format"]["duration"])
+                if length < 2:
+                    continue
+                asset = asset.model_copy(update={"duration": length})
             contacts.append(_sheet(asset, path, work, len(prepared)))
             prepared.append((asset, path))
         except (PipelineError, OSError, KeyError, ValueError, StopIteration) as exc:
@@ -257,10 +271,7 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
         return _demo_footage(context, directory)
     project_cache = context.run_dir.parent.parent / "cache"
     provider_names = settings.footage.get("providers", ["pexels", "pixabay", "coverr"])
-    entries = [
-        ADAPTERS[name](key, project_cache / "stock-search") for name in provider_names
-        if name in ADAPTERS and (key := os.getenv(f"{name.upper()}_API_KEY"))
-    ]
+    entries = [adapter(key, project_cache / "stock-search") for adapter, key in _available_adapters(settings.footage)]
     writer = Claude(settings.llm, context.cost) if entries else None
     plan = ShotPlan.model_validate(context.results["shot_plan"])
     script = audited_script(context)
@@ -274,22 +285,27 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
         context.report(f"scene_{number}", (number - 1) * 100 // len(plan.scenes),
                        f"Подбираем кадры · сцена {number} из {len(plan.scenes)}",
                        f"Kadrlar tanlanmoqda · {number}/{len(plan.scenes)}")
-        scene = {"scene": number, "kind": "kinetic", "items": [],
+        scene = {"scene": number, "kind": "kinetic", "items": [], "search": [],
                  "reason": "no_relevant_candidate" if entries else "no_stock_credentials"}
         if scripted.visual_mode == "graphics":
             rows.append({**scene, "reason": "planned_graphics"})
             continue
         for photo in (False, True) if entries else ():
-            candidates = _pooled(entries, shot.queries[:3], used, photo=photo)[:30]
+            candidates = _pooled(entries, shot.queries, used, photo=photo)[:48]
+            attempt = {"kind": "photo" if photo else "video", "queries": shot.queries,
+                       "candidates": len(candidates), "reviewed": 0, "accepted": 0}
+            scene["search"].append(attempt)
             if not candidates:
                 continue
             ranked = shortlist(candidates, shot.description, project_cache / "stock-previews",
-                               clip=bool(settings.footage.get("clip_preselection", True)), limit=12)
+                               clip=bool(settings.footage.get("clip_preselection", True)),
+                               limit=min(len(candidates), 12) if photo else len(candidates))
             accepted = []
             for offset in range(0, len(ranked), 4):
                 for rating, asset, path in _rank_batch(writer, scripted, ranked[offset:offset + 4],
                                                         project_cache / "stock-media", directory,
                                                         number, photo, offset // 4 + 1):
+                    attempt["reviewed"] += 1
                     flags = rating.model_dump()
                     license_reason = rejection(asset, category, flags, settings.license_guard)
                     reason = _editorial_rejection(rating, settings.footage)
@@ -299,6 +315,9 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
                                    "rejected": reason, "would_reject": license_reason})
                     if reason is None:
                         accepted.append((rating, asset, path))
+                if offset >= 8 and accepted:
+                    break
+            attempt["accepted"] = len(accepted)
             if accepted:
                 accepted.sort(key=lambda item: (item[0].craft_score, item[0].score,
                                                 item[1].height >= item[1].width), reverse=True)
@@ -312,7 +331,8 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
                 chosen = []
                 for rating, asset, path in selection:
                     chosen.append({"path": str(path), "kind": asset.kind,
-                                   "credit": asset.credit(), **rating.model_dump()})
+                                   "credit": {**asset.credit(), "changes": "Cropped or trimmed for this video."},
+                                   **rating.model_dump()})
                     used.add(asset.identity)
                 scene.update(kind="photo" if photo else "video", items=chosen,
                              reason="photo_after_video_search" if photo else "stock_selected")
@@ -333,10 +353,7 @@ def replacement_footage(
     *, exclude: set[str] | None = None,
 ) -> list[dict]:
     settings = context.snapshot.settings.pipeline
-    if settings.llm.provider == "mock" or not any(
-        os.getenv(f"{name.upper()}_API_KEY")
-        for name in settings.footage.get("providers", list(ADAPTERS))
-    ):
+    if settings.llm.provider == "mock" or not _available_adapters(settings.footage):
         return []
     script = audited_script(context)
     plan = Claude(settings.llm, context.cost).ask(

@@ -6,8 +6,40 @@ from xml.etree import ElementTree
 
 import pytest
 
-from pipeline.audio_stage import _cache_audio
+from pipeline.audio_stage import _cache_audio, azure_delivery
+from pipeline.files import PipelineError
 from pipeline.tts import azure
+
+
+def test_azure_production_failure_never_uses_edge(tmp_path, monkeypatch):
+    monkeypatch.setenv("AZURE_SPEECH_KEY", "fixture")
+    monkeypatch.setenv("AZURE_SPEECH_REGION", "westeurope")
+    settings = SimpleNamespace(pipeline=SimpleNamespace(tts={"provider": "azure", "fallback_chain": []}))
+    context = SimpleNamespace(snapshot=SimpleNamespace(settings=settings, brief=SimpleNamespace(voice="female")),
+                              run_dir=tmp_path / "runs" / "one")
+
+    def fail(provider, *_args):
+        assert provider == "azure"
+        raise PipelineError("Azure rejected the request")
+
+    monkeypatch.setattr("pipeline.audio_stage._synthesize", fail)
+    with pytest.raises(PipelineError, match="Azure rejected the request"):
+        _cache_audio(context, "ru", "Тест", tmp_path / "audio.wav")
+    assert not (tmp_path / "audio.wav").exists()
+
+
+def test_delivery_changes_pitch_rate_and_pause_inside_one_azure_request():
+    voice = "ru-RU-Masha:MAI-Voice-2-Flash"
+    settings = {"azure": {"prosody": {voice: {"rate": "+2%"}},
+                          "delivery_styles": {voice: {"reassuring": "caringempathy"}}}}
+    phrases = azure_delivery(settings, voice,
+                             ["Факт.", "Что делать?"], ["informative", "reassuring"])
+    document = ElementTree.fromstring(azure._ssml("", voice, "+0%", phrases=phrases))
+    neutral, reassuring = document.findall(".//{*}prosody")
+    assert neutral.attrib == {"rate": "+2%", "pitch": "+0%"}
+    assert reassuring.attrib == {"rate": "-2%", "pitch": "-1%"}
+    assert document.find(".//{*}express-as").attrib == {"style": "caringempathy"}
+    assert document.find(".//{*}break").get("time") == "150ms"
 
 
 def test_azure_ssml_keeps_pitch_and_supported_voice_style_separate():

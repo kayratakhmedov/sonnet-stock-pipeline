@@ -294,6 +294,7 @@ function runResult(data) {
   const result=node('div','result-grid');
   for(const item of data.artifacts){
     const panel=node('article','result-item',node('h3','',t(item.language)));
+    if(item.voice) panel.append(node('p','', [item.voice==='azure'?'Azure Speech':item.voice,item.voice_id].filter(Boolean).join(' · ')));
     const video=node('video',''); video.controls=true; video.playsInline=true; video.preload='metadata';
     if(item.files['cover.jpg']) video.poster=fileLink(item.files['cover.jpg']);
     if(item.files['video.mp4']) video.src=fileLink(item.files['video.mp4']);
@@ -305,6 +306,7 @@ function runResult(data) {
     panel.append(files);
     panel.append(node('details','tech',node('summary','',t('evidence')),
       node('pre','',JSON.stringify({credits:item.credits,review:item.issues,organization:item.organization,
+        voice_delivery:item.voice_delivery,
         coverage:item.coverage},null,2))));
     if(Object.keys(item.publication).length){
       const publication=node('details','tech',node('summary','',t('publication')));

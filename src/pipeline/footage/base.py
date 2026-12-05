@@ -41,6 +41,7 @@ class Asset(BaseModel):
 class StockProvider(ABC):
     name: str
     license_url: str
+    requires_key = True
 
     def __init__(self, key: str, cache: Path) -> None:
         self.key = key

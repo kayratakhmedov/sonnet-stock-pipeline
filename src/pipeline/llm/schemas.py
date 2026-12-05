@@ -9,6 +9,7 @@ from ..brief_loader import Language
 
 Text = Annotated[str, Field(min_length=1)]
 Score = Annotated[int, Field(ge=1, le=10)]
+Delivery = Literal["informative", "reassuring", "urgent", "reflective"]
 Illustration = Literal["distance", "shelter", "dog", "card", "end_call", "phone",
                        "laundry", "bowl", "fridge", "shower", "tap"]
 
@@ -43,6 +44,7 @@ class Scene(Payload):
     on_screen_text: Text
     visual_intent: Text
     mood: Text = "news"
+    delivery: Delivery | None = None
     chapter: int | None = Field(default=None, ge=1, le=16)
     takeaway: str = ""
     role: Literal["opening", "point", "example", "recap", "closing"] = "point"
@@ -55,6 +57,20 @@ class Scene(Payload):
         if len(self.on_screen_text.split()) > 5:
             raise ValueError("Экранный текст сцены ограничен пятью словами")
         return self
+
+
+class StoryAngle(Payload):
+    opening: Text
+    question: Text
+    turning_point: Text
+    payoff: Text
+    evidence: list[Text] = Field(max_length=3)
+
+
+class StoryPlan(Payload):
+    angles: list[StoryAngle] = Field(min_length=3, max_length=3)
+    selected: int = Field(ge=0, le=2)
+    reason: Text
 
 
 class Version(Payload):
@@ -184,9 +200,13 @@ class FrameReview(Payload):
     outcome: Literal["pass", "revise"]
     observation: Text
     defects: list[Literal["unsafe_text", "text_overlap", "poor_crop", "generic_template",
-                          "distracting_branding", "wrong_context", "irrelevant_image"]]
+                          "distracting_branding", "wrong_context", "irrelevant_image", "stalled_or_repeated"]]
     correction: str = ""
 
 
 class CompositionReview(Payload):
     frames: list[FrameReview]
+
+
+class FinalVisualReview(VisualReview, CompositionReview):
+    pass

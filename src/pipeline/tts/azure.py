@@ -18,9 +18,7 @@ def configured() -> bool:
     return bool(os.getenv("AZURE_SPEECH_KEY") and os.getenv("AZURE_SPEECH_REGION"))
 
 
-def _ssml(text: str, voice: str, rate: str, *, pitch: str | None = None,
-          style: str | None = None, style_degree: float | None = None) -> str:
-    locale = "-".join(voice.split("-")[:2])
+def _spoken(text: str, rate: str, pitch: str | None) -> str:
     content = []
     for part in PAUSES.split(text):
         if PAUSES.fullmatch(part):
@@ -29,15 +27,35 @@ def _ssml(text: str, voice: str, rate: str, *, pitch: str | None = None,
         else:
             content.append(escape(part))
     pitch_attribute = f" pitch={quoteattr(pitch)}" if pitch else ""
-    spoken = f'<prosody rate={quoteattr(rate)}{pitch_attribute}>{"".join(content)}</prosody>'
-    if style:
-        degree_attribute = f" styledegree={quoteattr(str(style_degree))}" if style_degree else ""
-        spoken = f'<mstts:express-as style={quoteattr(style)}{degree_attribute}>{spoken}</mstts:express-as>'
+    return f'<prosody rate={quoteattr(rate)}{pitch_attribute}>{"".join(content)}</prosody>'
+
+
+def _ssml(text: str, voice: str, rate: str, *, pitch: str | None = None,
+          style: str | None = None, style_degree: float | None = None, phrases: list[dict] | None = None) -> str:
+    locale = "-".join(voice.split("-")[:2])
+    spoken = _spoken(text, rate, pitch)
+    if phrases:
+        parts = []
+        for index, phrase in enumerate(phrases):
+            if index:
+                parts.append(f'<break time="{phrases[index - 1]["pause_ms"]}ms"/>')
+            section = _spoken(phrase["text"], phrase["rate"], phrase["pitch"])
+            if expression := phrase.get("style"):
+                section = _styled(section, expression, style_degree)
+            parts.append(section)
+        spoken = "".join(parts)
+    if style and not any(phrase.get("style") for phrase in phrases or []):
+        spoken = _styled(spoken, style, style_degree)
     return (
         '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
         'xmlns:mstts="http://www.w3.org/2001/mstts" '
         f'xml:lang={quoteattr(locale)}><voice name={quoteattr(voice)}>{spoken}</voice></speak>'
     )
+
+
+def _styled(text: str, style: str, degree: float | None) -> str:
+    intensity = f" styledegree={quoteattr(str(degree))}" if degree is not None else ""
+    return f'<mstts:express-as style={quoteattr(style)}{intensity}>{text}</mstts:express-as>'
 
 
 def _synthesize(text: str, voice: str, rate: str, output: Path, **prosody) -> list[dict]:
@@ -64,9 +82,7 @@ def _synthesize(text: str, voice: str, rate: str, output: Path, **prosody) -> li
         cancellation = result.cancellation_details
         category = cancellation.error_code.name if cancellation else result.reason.name
         raise PipelineError(f"Azure Speech отклонил запрос ({category})")
-    # MAI voices return audio without Speech SDK word boundary events.
-    if not words and ":MAI-Voice-" not in voice:
-        raise PipelineError("Azure Speech не вернул пословные метки")
+    # Successful synthesis and word-boundary availability are independent.
     with wave.open(BytesIO(result.audio_data), "rb") as audio:
         if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, 24000):
             raise PipelineError("Azure Speech вернул неожиданный формат WAV")

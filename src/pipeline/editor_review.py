@@ -115,7 +115,7 @@ def review_storyboard(context: StageContext, directory: Path) -> dict:
     final_sheet = directory / "storyboard-rejected.jpg"
     shutil.copyfile(final_sheet if final_sheet.exists() else sheet, directory / "storyboard.jpg")
     result = {"status": status, "issues": issues, "history": history, "scenes": scenes}
-    result["script_digest"] = json_digest(script.model_dump(mode="json"))
+    result["script_digest"] = json_digest(context.results["script_audit"]["script"])
     write_json(directory / "editor_report.json", result)
     return result
 
@@ -126,7 +126,7 @@ def require_storyboard_review(context: StageContext) -> None:
     result = context.results["editor"]
     script = audited_script(context)
     if (result.get("status") == "pass" and result.get("history")
-            and result.get("script_digest") == json_digest(script.model_dump(mode="json"))):
+            and result.get("script_digest") == json_digest(context.results["script_audit"]["script"])):
         rubric = read_yaml(project_root() / "config/editor_rubric.yaml")
         review = VisualReview.model_validate(result["history"][-1])
         if not (visual_review_issues(review, len(script.versions[0].scenes))

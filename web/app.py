@@ -117,8 +117,10 @@ def _result(manifest: dict | None, language: str) -> tuple:
             "video.mp4", "subtitles.srt", "cover.jpg", "metadata.json", "qc_report.json",
             "script_audit.json", "fact_check.json", "final_audit.json",
         ))
+        if (audit_frames := directory / "audit_frames.zip").is_file():
+            files.append(str(audit_frames))
         lines.append(f"**{lang.upper()}** · QC {metadata['qc']['status']} · "
-                     f"{metadata['voice']} · {metadata['final_audit']['verdict']}")
+                     f"{metadata.get('voice_id') or metadata['voice']} · {metadata['final_audit']['verdict']}")
         if coverage := metadata["final_audit"].get("media_coverage"):
             labels = (("Video", "Foto", "Grafika") if language == "uz"
                       else ("Видео", "Фото", "Графика"))

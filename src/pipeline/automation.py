@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from .brief_loader import Brief, load_brief
 from .cost_tracker import CostTracker
 from .design_system import LAYOUT
-from .files import EditorialHold, PipelineError, read_json, write_json
+from .files import EditorialHold, PipelineError, file_sha256, read_json, write_json
 from .footage_stage import audited_script, replacement_footage
 from .packager import description_with_credits, media_credits, package_entry, package_status
 from .production import pipeline_stages
@@ -211,8 +211,11 @@ def revise(
                     metadata["status"] = "warn"
                 report.update(revisions=old, version=version, qc=metadata,
                               api_cost=cost.report().model_dump(mode="json"))
-                report["final_audit"]["verdict"] = "needs_human"
-                report["final_audit"]["media_coverage"] = metadata["media_coverage"]
+                report["final_audit"].update(mode="manual_edit", verdict="needs_human", history=[],
+                                             changes=[], review_evidence=[], video_sha256=file_sha256(updated),
+                                             media_coverage=metadata["media_coverage"],
+                                             issues=["Эта версия изменена после итогового редакторского аудита",
+                                                     *metadata["media_issues"]])
                 entry["verdict"] = "needs_human"
                 package_entry(draft / key, updated, timeline, report, metadata)
                 write_json(edits / f"{key}.json", timeline)

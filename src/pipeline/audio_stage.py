@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 
 from .files import PipelineError, read_json, write_json
 from .footage_stage import audited_script
+from .llm.schemas import Delivery
 from .media import duration, ffmpeg
 from .music_picker import choose
 from .runner import Stage, StageContext
@@ -25,10 +26,40 @@ from .tts import align_whisper, azure, edge, elevenlabs_stub, gemini, mms
 LOGGER = logging.getLogger(__name__)
 SPEECH_LEAD = .34
 BED_GAIN = .32
+DELIVERY = {
+    "informative": (0, 0, 150), "reassuring": (-4, -1, 200),
+    "urgent": (4, 2, 125), "reflective": (-3, -2, 225),
+}
+
+
+def _provider(context: StageContext) -> str:
+    pipeline = context.snapshot.settings.pipeline
+    primary = pipeline.tts.get("provider", "edge")
+    if primary == "azure" and getattr(pipeline, "llm", None) and pipeline.llm.provider == "mock":
+        primary = pipeline.tts.get("mock_provider", primary)
+    if primary == "auto":
+        return "azure" if azure.configured() else "edge"
+    return primary
+
+
+def azure_delivery(settings: dict, voice: str, lines: list[str], tones: list[Delivery]) -> list[dict]:
+    base = settings["azure"].get("prosody", {}).get(voice, {})
+    base_rate = float(base.get("rate", settings.get("rate", "+0%")).rstrip("%"))
+    base_pitch = float(base.get("pitch", "+0%").rstrip("%"))
+    styles = settings["azure"].get("delivery_styles", {}).get(voice, {})
+    result = []
+    for line, tone in zip(lines, tones, strict=True):
+        rate, pitch, pause = DELIVERY[tone]
+        result.append({"text": line, "tone": tone, "pause_ms": pause,
+                       "rate": f"{base_rate + rate:+g}%", "pitch": f"{base_pitch + pitch:+g}%"})
+        if style := styles.get(tone):
+            result[-1]["style"] = style
+    return result
 
 
 def _synthesize(
     provider: str, context: StageContext, text: str, language: str, output: Path, cache: Path,
+    *, phrases: list[dict] | None = None,
 ) -> list[dict]:
     settings = context.snapshot.settings.pipeline.tts
     voice = context.snapshot.brief.voice
@@ -37,6 +68,8 @@ def _synthesize(
         voice_name = azure_settings["voices"][language][voice]
         prosody = dict(azure_settings.get("prosody", {}).get(voice_name, {}))
         rate = prosody.pop("rate", settings.get("rate", "+8%"))
+        if phrases:
+            prosody["phrases"] = phrases
         return azure.synthesize(text, voice_name, rate, output, **prosody)
     if provider == "edge":
         return edge.synthesize(text, settings["edge"]["voices"][language][voice],
@@ -53,54 +86,65 @@ def _synthesize(
 
 
 def _cache_audio(
-    context: StageContext, language: str, text: str, output: Path,
+    context: StageContext, language: str, text: str, output: Path, *, phrases: list[dict] | None = None,
 ) -> tuple[str, list[dict], str]:
     settings = context.snapshot.settings.pipeline.tts
-    primary = settings.get("provider", "edge")
-    if primary == "auto":
-        primary = "azure" if azure.configured() else "edge"
+    primary = _provider(context)
     chain = [primary, *settings.get("fallback_chain", [])]
+    if primary == "azure" and len(chain) == 1 and not azure.configured():
+        raise PipelineError("Azure Speech обязателен. Укажите AZURE_SPEECH_KEY и AZURE_SPEECH_REGION")
     cache = context.run_dir.parent.parent / "cache/tts"
     cache.mkdir(parents=True, exist_ok=True)
     for provider in dict.fromkeys(chain):
-        fingerprint = repr((provider, language, context.snapshot.brief.voice, settings, text))
+        options = {"phrases": phrases} if provider == "azure" and phrases else {}
+        fingerprint = repr((provider, language, context.snapshot.brief.voice, settings, text, options))
         key = sha256(fingerprint.encode()).hexdigest()
         saved, meta = cache / f"{key}.wav", cache / f"{key}.json"
         if saved.is_file() and meta.is_file():
             stored = read_json(meta)
+            if provider == "azure" and stored["alignment"] == "estimated":
+                words, alignment = _align(saved, text, language, settings, stored["words"], "estimated")
+                stored = {"words": words, "alignment": alignment}
+                if alignment == "whisper":
+                    write_json(meta, stored)
             if stored["words"] or provider != "mms":
                 shutil.copyfile(saved, output)
                 return provider, stored["words"], stored["alignment"]
         try:
             with TemporaryDirectory(dir=cache) as temp:
                 clip = Path(temp) / "voice.wav"
-                words = _synthesize(provider, context, text, language, clip, cache)
+                words = _synthesize(provider, context, text, language, clip, cache, **options)
                 alignment = "word_boundary" if provider in {"azure", "edge"} and words else "estimated"
-                if alignment == "estimated":
-                    try:
-                        recognized = align_whisper.word_boundaries(
-                            clip, str(settings.get("whisper_model", "base")), language,
-                        )
-                        expected = _tokens(PAUSES.sub(" ", text))
-                        actual = [token for item in recognized for token in _tokens(item["text"])]
-                        if SequenceMatcher(None, expected, actual, autojunk=False).ratio() >= .84:
-                            words = recognized
-                            alignment = "whisper"
-                    except Exception as exc:  # noqa: BLE001 - optional alignment backend
-                        LOGGER.warning("Озвучка %s: выравнивание недоступно (%s)",
-                                       language, type(exc).__name__)
+                words, alignment = _align(clip, text, language, settings, words, alignment)
                 if duration(clip) <= 0.5:
                     raise PipelineError("Слишком короткое аудио")
                 clip.replace(saved)
                 write_json(meta, {"words": words, "alignment": alignment})
                 shutil.copyfile(saved, output)
                 return provider, words, alignment
-        except Exception as exc:  # noqa: BLE001 - a failed provider must not stop the chain
+        except Exception as exc:
             reason = str(exc) if isinstance(exc, PipelineError) else type(exc).__name__
+            if len(set(chain)) == 1:
+                raise PipelineError(f"Озвучка {language.upper()} · {provider}: {reason}") from exc
             LOGGER.warning("Озвучка %s: %s недоступен (%s)", language, provider, reason)
             context.report(language, 0, f"Озвучка {language.upper()} · меняем голос",
                            f"Ovoz {language.upper()} · boshqa ovoz", "retrying")
     raise PipelineError(f"Ни один голос для {language} не сработал. Повторите запуск через --resume")
+
+
+def _align(clip: Path, text: str, language: str, settings: dict,
+           words: list[dict], alignment: str) -> tuple[list[dict], str]:
+    if alignment != "estimated":
+        return words, alignment
+    try:
+        recognized = align_whisper.word_boundaries(clip, str(settings.get("whisper_model", "base")), language)
+        expected = _tokens(PAUSES.sub(" ", text))
+        actual = [token for item in recognized for token in _tokens(item["text"])]
+        if SequenceMatcher(None, expected, actual, autojunk=False).ratio() >= .84:
+            return recognized, "whisper"
+    except Exception as exc:  # noqa: BLE001 - optional alignment backend
+        LOGGER.warning("Озвучка %s: выравнивание недоступно (%s)", language, type(exc).__name__)
+    return words, alignment
 
 
 def _tokens(text: str) -> list[str]:
@@ -164,6 +208,7 @@ def _timings(
 
 def narration(context: StageContext, directory: Path) -> dict:
     script = audited_script(context)
+    settings = context.snapshot.settings.pipeline.tts
     results = []
     for index, version in enumerate(script.versions):
         language = version.language
@@ -174,12 +219,24 @@ def narration(context: StageContext, directory: Path) -> dict:
         originals = [scene.voiceover for scene in version.scenes]
         normalized = [normalization(text) for text in originals]
         output = directory / f"{language}-voice.wav"
-        provider, marks, alignment = _cache_audio(context, language, "\n".join(normalized), output)
+        azure_settings = settings.get("azure", {})
+        azure_voice = azure_settings.get("voices", {}).get(language, {}).get(context.snapshot.brief.voice)
+        tones = [scene.delivery or {"closing": "reflective", "example": "reassuring"}.get(scene.role, "informative")
+                 for scene in version.scenes]
+        phrases = (azure_delivery(settings, azure_voice, normalized, tones)
+                   if azure_voice and azure_settings.get("automatic_delivery") else None)
+        provider, marks, alignment = _cache_audio(context, language, "\n".join(normalized), output, phrases=phrases)
         seconds = duration(output)
         scenes, matched = _timings(originals, normalization, marks, seconds)
         if matched < .8:
             alignment = "estimated"
+        if provider == "azure" and azure_settings.get("automatic_delivery") and alignment == "estimated":
+            raise PipelineError(f"Azure {language.upper()} вернул аудио, но не удалось точно привязать субтитры")
+        voice_id = settings.get(provider, {}).get("voices", {}).get(language, {})
+        voice_id = voice_id.get(context.snapshot.brief.voice) if isinstance(voice_id, dict) else None
         results.append({"language": language, "provider": provider, "alignment": alignment,
+                        "voice_id": voice_id, "delivery": [{key: value for key, value in row.items() if key != "text"}
+                                                           for row in (phrases or [])] if provider == "azure" else [],
                         "duration": seconds, "path": output.name,
                         "scenes": scenes,
                         "matched_word_fraction": round(matched, 3) if alignment != "estimated" else None})
@@ -194,13 +251,13 @@ def render_mix(voice: Path, music: Path, output: Path, *, seconds: float, speed:
     filters = (
         f"[0:a]{speech_trim}atempo={speed:.6f},highpass=f=75,acompressor=threshold=0.125:ratio=2,"
         f"adelay={round(lead * 1000)}:all=1,apad,asplit=2[v][s];"
-        f"[1:a]volume={gain},afade=t=in:st=0:d=0.7,"
+        f"[1:a]apad,volume={gain},afade=t=in:st=0:d=0.7,"
         f"afade=t=out:st={seconds - 1.6:.3f}:d=1.6[m];"
         "[m][s]sidechaincompress=threshold=0.018:ratio=5:attack=25:release=420[d];"
         "[v][d]amix=inputs=2:duration=first:normalize=0,"
         "loudnorm=I=-14:TP=-1.5:LRA=9[out]"
     )
-    ffmpeg("-loglevel", "error", "-i", str(voice), "-stream_loop", "-1", "-i", str(music),
+    ffmpeg("-loglevel", "error", "-i", str(voice), "-i", str(music),
            "-filter_complex_threads", "1", "-filter_complex", filters,
            "-map", "[out]", "-t", str(seconds), "-ar", "48000", "-ac", "2", str(output))
 
@@ -234,13 +291,16 @@ def mix_audio(context: StageContext, directory: Path) -> dict:
     wanted = script.duration_sec
     cache = context.run_dir.parent.parent / "cache"
     live_music = context.snapshot.settings.pipeline.llm.provider != "mock"
-    music, credit, bpm = choose(project_root(), directory, wanted, cache=cache if live_music else None)
-    output = []
     editing = context.snapshot.settings.pipeline.editing
-    for voice in context.results["tts"]["voices"]:
+    timings = [(voice, mix_timing(voice, wanted, editing,
+                                 automatic=context.snapshot.brief.target_duration_sec == "auto"))
+               for voice in context.results["tts"]["voices"]]
+    music, credit, bpm = choose(project_root(), directory, max(t["duration"] for _, t in timings),
+                                cache=cache if live_music else None)
+    output = []
+    for voice, timing in timings:
         language = voice["language"]
         source = context.run_dir / "tts" / voice["path"]
-        timing = mix_timing(voice, wanted, editing, automatic=context.snapshot.brief.target_duration_sec == "auto")
         lead, speed = timing["lead"], timing["speed"]
         mixed = directory / f"{language}-mix.wav"
         render_mix(source, music, mixed, seconds=timing["duration"], speed=speed, gain=timing["music_gain"],

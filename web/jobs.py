@@ -121,6 +121,8 @@ class Jobs:
                 cost = CostTracker(run / "cost.json", llm.pricing,
                                    warn_prompt_tokens=llm.warn_prompt_tokens)
                 context = StageContext(snapshot, run, {"brief": read_json(run / "brief/result.json")}, cost)
+                if plan := previous.get("story_plan"):
+                    context.results["story_plan"] = plan
                 if rewrite:
                     if llm.provider == "mock":
                         for version in script.versions:
@@ -160,7 +162,8 @@ class Jobs:
                 if any(claim.classification == "unsupported" for claim in facts.claims):
                     raise PipelineError("Fact Guard обнаружил неподтверждённые утверждения")
                 context.results["script"] = {"script": script.model_dump(mode="json"),
-                                             "facts": facts.model_dump(mode="json")}
+                                             "facts": facts.model_dump(mode="json"),
+                                             "story_plan": previous.get("story_plan")}
                 with TemporaryDirectory(dir=run, prefix=".review-") as temporary:
                     draft = Path(temporary)
                     result = audit_stage(context, draft)

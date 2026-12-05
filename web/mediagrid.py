@@ -30,7 +30,7 @@ LOCALES = ("uz", "ru", "en")
 CLIENT = Path(__file__).with_name("mediagrid_ui")
 PACKAGE_ENTRY = re.compile(r"(?:ru|uz)(?:-(?:9x16|16x9|1x1))?")
 DOWNLOADS = {"video.mp4", "cover.jpg", "subtitles.srt", "metadata.json", "qc_report.json",
-             "script_audit.json", "fact_check.json", "final_audit.json"}
+             "script_audit.json", "fact_check.json", "final_audit.json", "audit_frames.zip"}
 
 
 class Sessions:
@@ -305,6 +305,8 @@ def mount_surface(api, jobs: Jobs, root: Path, prefix: str, sessions: Sessions) 
                               "files": links, "title": metadata.get("title"),
                               "duration": entry["duration"], "verdict": entry["verdict"],
                               "issues": metadata["final_audit"].get("issues", []),
+                              "voice": metadata.get("voice"), "voice_id": metadata.get("voice_id"),
+                              "voice_delivery": metadata.get("voice_delivery", []),
                               "credits": metadata.get("credits", []),
                               "organization": metadata.get("organization"),
                               "coverage": metadata.get("qc", {}).get("media_coverage"),

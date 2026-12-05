@@ -1,20 +1,26 @@
 """Combine final editorial checks and targeted repair with a versioned report."""
 
 import shutil
+from copy import deepcopy
 from pathlib import Path
 
-from .editor_review import audited_script
-from .files import read_json, read_yaml, write_json
-from .footage_stage import replacement_footage
+from .files import PipelineError, file_sha256, read_json, read_yaml, write_json
+from .footage_stage import audited_script, replacement_footage
 from .llm.client import Claude
-from .llm.schemas import ScriptReview, VisualReview
+from .llm.schemas import FinalVisualReview, ScriptReview, Version, VisualReview
 from .qc import check, evidence
 from .render import copy_render_assets
 from .revisions import apply_revision, install_replacement, reduce_music, render_revision
 from .runner import Stage, StageContext
 from .script_writer import script_review_issues
 from .settings import project_root
-from .visual_review import coverage_issues, media_coverage, visual_review_issues
+from .visual_review import (
+    coverage_issues,
+    frame_review_issues,
+    media_coverage,
+    score_issues,
+    visual_review_issues,
+)
 
 CRITERIA = ["hook", "retention", "value", "clarity", "tone", "duration", "language",
             "relevance", "framing", "color", "pace", "originality", "type", "call_to_action"]
@@ -24,8 +30,10 @@ exactly one scene decision for each numbered scene and concrete on-screen eviden
 Reject wrong imagery even when the palette and subtitles look good. A water icon during advice to
 keep away from a frightened dog is a visual_mismatch. A generic background during an action that
 was planned as footage is weak. Keep planned diagrams distinct from missing footage. Notice
-repeated advice, repeated assets, and padding. Do not infer sound quality from still imagery; use
-audio metrics and timed words. Examine the three detailed opening frames and the closing CTA.
+repeated advice, repeated assets, and padding. Inspect every supplied numbered frame from the
+actual MP4, including before and after cuts. Give a separate frame decision for each number
+and say what is visible in it. Compare start, middle and end of each shot for stalls and repeated
+movement. Use the audio metrics and timed words for timing, not for inferring sound quality.
 Read the spoken script in order. Flag any leap between adjacent scenes or closing instruction
 that the story has not prepared the viewer to act on.
 Mark visibly dated technology, distracting brands, poor vertical crops and generic staged
@@ -51,6 +59,70 @@ def media_review_issues(context: StageContext, coverage: dict) -> list[str]:
     return issues
 
 
+def final_review_issues(review: FinalVisualReview, timeline: dict, inspected: list[dict],
+                        metrics: dict, rubric: dict) -> list[str]:
+    return [*visual_review_issues(review, len(timeline["scenes"])),
+            *frame_review_issues(review, [sample["frame"] for sample in inspected]),
+            *["Сцена {scene}, план {shot}: вероятный луп с периодом {period_sec:g} с".format(**row)
+              for row in metrics.get("video_loops", [])],
+            *score_issues(review.scores, {**rubric, "criteria": CRITERIA}),
+            *[f"QC · {error}" for error in metrics["errors"]]]
+
+
+def repair(
+    context: StageContext, file: Path, timeline: dict, public: Path, directory: Path, entry: dict,
+    voice: dict, version: Version, review: FinalVisualReview, attempt: int,
+) -> tuple[Path, dict, Path, dict | None, list[str]]:
+    unresolved = []
+    stem = Path(entry["file"]).stem
+    for index, revision in enumerate(review.revisions, 1):
+        scene, action = revision.scene, revision.action
+        if action != "music" and not 1 <= scene <= len(timeline["scenes"]):
+            continue
+        if action == "hook" and scene != 1:
+            continue
+        temp = directory / f"{stem}-v{attempt + 2}-{index}"
+        temp.mkdir()
+        proposed = deepcopy(timeline)
+        try:
+            if action == "music":
+                if public != directory / "media":
+                    copy_render_assets(public.parent, directory)
+                    public = directory / "media"
+                output = temp / entry["file"]
+                bed = context.results["music"].get("music_file")
+                music = Path(bed) if bed else context.run_dir / "music" / "original-bed.wav"
+                reduce_music(file, output, public, proposed,
+                             context.run_dir / "tts" / f"{entry['language']}-voice.wav", music,
+                             speech_speed=voice["speed"], tag=temp.name)
+            else:
+                hook = next((h for h in version.hook_options if h != timeline["hook"]), "")
+                bounds = apply_revision(proposed, scene, action, new_label=hook if action == "hook" else "")
+                if action == "replace_clip":
+                    items = replacement_footage(context, timeline, scene, revision.issue, temp)
+                    if not items:
+                        unresolved.append(f"Сцена {scene}: подходящая замена не найдена")
+                        continue
+                    if public != directory / "media":
+                        copy_render_assets(public.parent, directory)
+                        public = directory / "media"
+                    install_replacement(proposed, scene, items, public, temp.name)
+                    previous = media_coverage(timeline)["scenes"][scene - 1]["frames"]
+                    updated = media_coverage(proposed)["scenes"][scene - 1]["frames"]
+                    if updated["video"] < previous["video"] or updated["graphics"] > previous["graphics"]:
+                        unresolved.append(f"Сцена {scene}: замена уменьшает покрытие исходными кадрами")
+                        continue
+                if proposed == timeline:
+                    unresolved.append(f"Сцена {scene}: для правки нужны другие исходные фрагменты")
+                    continue
+                output = render_revision(file, public, temp, proposed, bounds, entry["file"])
+        except PipelineError as exc:
+            unresolved.append(f"Сцена {scene}: {exc}")
+            continue
+        return output, proposed, public, revision.model_dump(mode="json"), unresolved
+    return file, timeline, public, None, unresolved
+
+
 def audit_final(context: StageContext, directory: Path) -> dict:
     script = audited_script(context)
     config = context.snapshot.settings.pipeline.llm
@@ -63,7 +135,8 @@ def audit_final(context: StageContext, directory: Path) -> dict:
     for entry in context.results["qc"]["versions"]:
         file = context.run_dir / entry["path"]
         timeline = read_json(qc / entry["timeline"])
-        samples = [qc / name for name in entry.get("evidence", [entry["sheet"]])]
+        inspected = entry.get("inspected_frames", [])
+        samples = [qc / name for name in entry.get("evidence", [])]
         language = entry["language"]
         stem = Path(entry["file"]).stem
         metrics = entry["checks"][-1]
@@ -75,72 +148,46 @@ def audit_final(context: StageContext, directory: Path) -> dict:
         coverage = media_coverage(timeline)
         issues = media_review_issues(context, coverage)
         version = next(v for v in script.versions if v.language == language)
+        if mode == "claude" and (not inspected or not samples or entry.get("video_sha256") != file_sha256(file)):
+            metrics = check(file, timeline, script.duration_sec, voices[language]["alignment"])
+            inspected, samples = evidence(file, timeline, directory, stem)
+        review_evidence = []
         for attempt in range(rubric["max_rewrites"] + 1) if mode == "claude" else ():
+            context.report(f"frames_{language}", 20 + attempt * 25,
+                           f"Итоговый аудит {language.upper()} · {len(inspected)} кадров MP4",
+                           f"Yakuniy audit {language.upper()} · MP4 dan {len(inspected)} kadr")
             review = Claude(config, context.cost).ask(
                 "final_audit", INSTRUCTION,
                 {"criteria": CRITERIA, "rubric": rubric, "editorial": editorial, "metrics": metrics,
                  "script": version.model_dump(mode="json"), "coverage": coverage,
                  "stock_providers": context.results["footage"]["providers"], "unresolved": issues,
                  "timeline_words": timeline["words"], "voice": voices[language]["provider"],
-                 "cta": timeline["cta"]}, VisualReview, images=samples,
+                 "voice_id": voices[language].get("voice_id"), "delivery": voices[language].get("delivery", []),
+                 "frames": inspected, "cta": timeline["cta"]}, FinalVisualReview, images=samples,
             )
             history.append(review.model_dump(mode="json"))
+            review_evidence.append({"video_sha256": file_sha256(file), "frames": inspected,
+                                    "contact_sheets": [f"final_audit/{path.relative_to(directory)}"
+                                                       if path.is_relative_to(directory)
+                                                       else f"qc/{path.name}" for path in samples]})
             issues = [*media_review_issues(context, coverage),
-                      *visual_review_issues(review, len(timeline["scenes"]))]
+                      *final_review_issues(review, timeline, inspected, metrics, rubric)]
             scores = [score.score for score in review.scores]
-            if (
-                not issues and len(scores) == len(CRITERIA) and {s.criterion for s in review.scores} == set(CRITERIA)
-                and min(scores) >= rubric["minimum_score"]
-                and sum(scores) / len(scores) >= rubric["minimum_mean"]
-                and metrics["status"] != "fail"
-            ):
+            if not issues:
                 verdict = "excellent" if sum(scores) / len(scores) >= 9 else "good"
                 break
             if attempt >= rubric["max_rewrites"] or not review.revisions:
                 break
-            revision = next((fix for fix in review.revisions
-                             if fix.action == "music" or (1 <= fix.scene <= len(timeline["scenes"])
-                                and (fix.action != "hook" or fix.scene == 1))), None)
-            if revision is None:
+            file, timeline, public, change, unresolved = repair(
+                context, file, timeline, public, directory, entry, voices[language], version, review, attempt,
+            )
+            issues.extend(unresolved)
+            if change is None:
                 break
-            temp = directory / f"{stem}-v{attempt + 2}"
-            temp.mkdir()
-            if revision.action == "music":
-                if public == render / "media":
-                    copy_render_assets(render, directory)
-                    public = directory / "media"
-                updated = temp / entry["file"]
-                voice = voices[language]
-                bed = context.results["music"].get("music_file")
-                music = Path(bed) if bed else context.run_dir / "music" / "original-bed.wav"
-                reduce_music(file, updated, public, timeline,
-                             context.run_dir / "tts" / f"{language}-voice.wav", music,
-                             speech_speed=voice["speed"], tag=f"{stem}-v{attempt + 2}")
-                file = updated
-            elif 1 <= revision.scene <= len(timeline["scenes"]):
-                hook = next((h for h in version.hook_options if h != timeline["hook"]), "")
-                replacement = []
-                if revision.action == "replace_clip":
-                    replacement = replacement_footage(context, timeline, revision.scene, revision.issue, temp)
-                    if replacement and public == render / "media":
-                        copy_render_assets(render, directory)
-                        public = directory / "media"
-                revised_scene = timeline["scenes"][revision.scene - 1]
-                previous_shots = revised_scene["shots"]
-                bounds = apply_revision(timeline, revision.scene, revision.action,
-                                        new_label=hook if revision.action == "hook" else "")
-                if revision.action == "pace" and revised_scene["shots"] == previous_shots:
-                    issues.append(f"Сцена {revision.scene}: для правки темпа нужны другие исходные фрагменты")
-                    break
-                if revision.action == "replace_clip":
-                    install_replacement(timeline, revision.scene, replacement, public, f"{stem}-edit-{attempt}")
-                file = render_revision(file, public, temp, timeline, bounds, entry["file"])
-            else:
-                break
-            changes.append(revision.model_dump(mode="json"))
+            changes.append(change)
             metrics = check(file, timeline, script.duration_sec, voices[language]["alignment"])
             coverage = media_coverage(timeline)
-            samples = evidence(file, timeline, temp, stem)
+            inspected, samples = evidence(file, timeline, file.parent, stem)
         if file.is_relative_to(directory):
             canonical = directory / entry["file"]
             shutil.copyfile(file, canonical)
@@ -152,6 +199,7 @@ def audit_final(context: StageContext, directory: Path) -> dict:
         entries.append({**entry, "mode": mode, "path": path, "timeline": props.name,
                         "metrics": metrics, "history": history, "changes": changes,
                         "verdict": verdict, "issues": issues, "media_coverage": coverage,
+                        "video_sha256": file_sha256(file), "review_evidence": review_evidence,
                         "media_source": context.results["footage"].get("mode", "stock"),
                         "model": None if mode == "fixture" else config.models["final_audit"]})
     result = {"versions": entries}

@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 from edge_tts.constants import WSS_URL
 from edge_tts.network import SSL_CTX
 
+from pipeline.audio_stage import azure_delivery
 from pipeline.files import PipelineError
 from pipeline.tts import azure
 
@@ -31,6 +32,8 @@ PHRASES = {
     "ru": "Проверяем русскую озвучку.",
 }
 MMS_PHRASES = {**PHRASES, "uz": "Ўзбекча овозни текширамиз."}
+AZURE_SECOND_LINE = {"uz": "Shoshilmang, hammasini tekshirib chiqamiz.",
+                     "ru": "Не спешите, мы всё проверим."}
 EXTENSIONS = {"edge": "mp3", "azure": "wav", "gemini": "wav", "mms": "wav"}
 
 
@@ -168,6 +171,7 @@ def probe(provider: str, directory: Path, gender: str) -> int:
             continue
         try:
             boundaries = None
+            voice_info = {}
             with TemporaryDirectory(dir=directory) as scratch:
                 temp_path = Path(scratch) / path.name
                 if provider == "edge":
@@ -178,6 +182,12 @@ def probe(provider: str, directory: Path, gender: str) -> int:
                     voice = config["azure"]["voices"][lang][gender]
                     prosody = dict(config["azure"].get("prosody", {}).get(voice, {}))
                     rate = prosody.pop("rate", config["rate"])
+                    voice_info["voice"] = voice
+                    if config["azure"].get("automatic_delivery"):
+                        lines = [phrase, AZURE_SECOND_LINE[lang]]
+                        phrases = azure_delivery(config, voice, lines, ["informative", "reassuring"])
+                        prosody["phrases"] = phrases
+                        voice_info["delivery"] = [{k: v for k, v in row.items() if k != "text"} for row in phrases]
                     boundaries = len(azure.synthesize(phrase, voice, rate, temp_path, **prosody))
                 elif provider == "gemini":
                     gemini_voice(lang, temp_path, config, gender)
@@ -187,7 +197,7 @@ def probe(provider: str, directory: Path, gender: str) -> int:
                 temp_path.replace(path)
             report[lang] = {
                 "status": "pass", "file": path.name, "duration_sec": duration,
-                "word_boundaries": boundaries,
+                "word_boundaries": boundaries, **voice_info,
             }
         except Exception as exc:  # noqa: BLE001 - report each provider/language independently
             report[lang] = {"status": "fail", "reason": error_detail(exc)}
