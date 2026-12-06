@@ -2,8 +2,8 @@
   "script": {
     "category": "social",
     "category_reason": "Verified sports result told as a short news story for a phone audience.",
-    "duration_sec": 45,
-    "duration_reason": "45 seconds, as the brief asks: eight scenes, each one shot or one card, with the voice inside the measured budget of both voices.",
+    "duration_sec": 47,
+    "duration_reason": "About 45 seconds, as the brief asks: eight scenes, each one shot or one card. 47 lets the Russian voice (47.9 s unhurried) play at near its own pace instead of 10% faster.",
     "versions": [
       {
         "language": "uz",
@@ -106,7 +106,7 @@
             "on_screen_text": "Ikki yildan ortiq tanaffus",
             "visual_intent": "Graphic: a break of more than two years after Paris 2024 (birth of her daughter), return in October 2026 with gold at the Aktau Asian Open",
             "mood": "news",
-            "delivery": "reflective",
+            "delivery": "informative",
             "chapter": null,
             "takeaway": "Tanaffus, qizi, Aktauda ğalaba",
             "role": "point",
@@ -243,11 +243,11 @@
             }
           },
           {
-            "voiceover": "Потом — больше двух лет без татами: у Диёры родилась дочь. В октябре — возвращение и победа в Актау.",
+            "voiceover": "Потом — больше двух лет без татами: родилась дочь. В октябре — возвращение и победа в Актау.",
             "on_screen_text": "Больше двух лет паузы",
             "visual_intent": "Graphic: a break of more than two years after Paris 2024 (birth of her daughter), return in October 2026 with gold at the Aktau Asian Open",
             "mood": "news",
-            "delivery": "reflective",
+            "delivery": "informative",
             "chapter": null,
             "takeaway": "Пауза, дочь, победа в Актау",
             "role": "point",
@@ -301,7 +301,7 @@
       "Сценарий написан и сверен с фактами редакцией вручную: автоматический аудит Claude не запускался."
     ],
     "model": null,
-    "script_digest": "98db279aff18e1195968cd943b82ce7b1ab48da48c7efd9a038348c291743738"
+    "script_digest": "53b067e4a0b91f0d28b3d6ebd853d2f96cb46c0f2d3548597ffc7c6704c5d0e9"
   },
   "story_plan": {
     "angles": [

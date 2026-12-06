@@ -1,0 +1,61 @@
+{
+  "recorded": "2026",
+  "shots": [
+    {
+      "shot": 0,
+      "scenes": [
+        2
+      ],
+      "relevance": 8,
+      "quality": 7,
+      "shows": "Vertical cut of the Tokyo broadcast: Keldiyorova in blue judogi walks onto the mat, TOKYO banner behind",
+      "issues": [
+        "logo_or_watermark"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 1,
+      "scenes": [],
+      "relevance": 0,
+      "quality": 0,
+      "shows": "Black frame between clips",
+      "issues": [
+        "transition"
+      ],
+      "framing": "wide",
+      "focus_x": 0.5,
+      "has_identifiable_people": false
+    },
+    {
+      "shot": 2,
+      "scenes": [
+        8
+      ],
+      "relevance": 8,
+      "quality": 6,
+      "shows": "Vertical cut of the Tokyo broadcast: Keldiyorova (blue) shakes hands with Abe (white, left edge) after the final, referee behind",
+      "issues": [
+        "logo_or_watermark"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 3,
+      "scenes": [],
+      "relevance": 0,
+      "quality": 0,
+      "shows": "Black frame between clips",
+      "issues": [
+        "transition"
+      ],
+      "framing": "wide",
+      "focus_x": 0.5,
+      "has_identifiable_people": false
+    }
+  ]
+}

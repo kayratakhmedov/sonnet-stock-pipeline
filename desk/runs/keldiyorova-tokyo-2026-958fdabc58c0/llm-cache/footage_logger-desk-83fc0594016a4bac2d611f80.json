@@ -1,0 +1,61 @@
+{
+  "recorded": "2026",
+  "shots": [
+    {
+      "shot": 0,
+      "scenes": [],
+      "relevance": 3,
+      "quality": 3,
+      "shows": "Split screen at 360p: Keldiyorova's selfie video message above, a dark podium shot below",
+      "issues": [
+        "talking_head",
+        "slide_or_graphic"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 1,
+      "scenes": [],
+      "relevance": 4,
+      "quality": 3,
+      "shows": "Split screen at 360p: selfie video message above, Keldiyorova with her medal on the Tokyo podium below",
+      "issues": [
+        "talking_head",
+        "slide_or_graphic"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 2,
+      "scenes": [],
+      "relevance": 4,
+      "quality": 3,
+      "shows": "Split screen at 360p: selfie video message above, the four Tokyo medallists on the podium below",
+      "issues": [
+        "talking_head",
+        "slide_or_graphic"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 3,
+      "scenes": [],
+      "relevance": 4,
+      "quality": 3,
+      "shows": "Split screen at 360p: selfie video message above, medallists embracing on the podium below",
+      "issues": [
+        "talking_head",
+        "slide_or_graphic"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    }
+  ]
+}
