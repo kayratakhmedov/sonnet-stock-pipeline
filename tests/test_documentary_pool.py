@@ -2,8 +2,10 @@ import stat
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from PIL import Image
 
+from pipeline.files import PipelineError
 from pipeline.footage.base import Asset
 from pipeline.footage.pool import assign, contact_sheet, detect_shots, shots_needed
 from pipeline.footage_stage import Rating, select_footage
@@ -40,6 +42,13 @@ def _source(asset_id: str, shots: list[dict]) -> dict:
         {"window": [i * 4 + .3, i * 4 + 3.7], "shot": i, "focus_x": .5, "has_identifiable_people": False,
          "shows": "Train arrives", "issues": [], "framing": "wide", "relevance": 8, "quality": 7, "scenes": [1],
          **shot} for i, shot in enumerate(shots)]}
+
+
+def test_a_corner_logo_does_not_block_event_footage_but_a_dominant_watermark_does():
+    pool = {"sources": [_source("aaaaaaaaaaa", [{"issues": ["logo_or_watermark"], "relevance": 7},
+                                                {"issues": ["dominant_watermark"], "relevance": 10}])]}
+    chosen = assign(pool, {1: 2}, {"min_relevance": 6, "min_quality": 5}, set(), [1])
+    assert [item["credit"]["id"] for item in chosen[1]] == ["aaaaaaaaaaa@0.30"]
 
 
 def test_assign_uses_the_best_unused_shots_and_varies_framing():
@@ -105,6 +114,9 @@ def test_documentary_shots_lead_and_stock_only_tops_up(tmp_path, monkeypatch):
     assert len(row["items"]) >= 3 and row["reason"] == "documentary_video_and_stock_selected"
     assert photos == [False]
     assert result["documentary"]["shots"] == 1
+    # An editor replacement plans one scene and names it in scene_numbers.
+    context.results["shot_plan"]["scene_numbers"] = [1]
+    assert len(select_footage(context, tmp_path)["scenes"]) == 1
 
 
 def test_yt_dlp_uses_cookies_and_proxy_from_secrets(monkeypatch):
@@ -112,15 +124,39 @@ def test_yt_dlp_uses_cookies_and_proxy_from_secrets(monkeypatch):
 
     web._cookie_file.cache_clear()
     monkeypatch.delenv("YTDLP_COOKIES_FILE", raising=False)
-    monkeypatch.setenv("YTDLP_COOKIES", "# Netscape HTTP Cookie File")
+    monkeypatch.setenv("YTDLP_COOKIES", "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tx\n")
     monkeypatch.setenv("YTDLP_PROXY", "http://proxy.example:8080")
     options = web.access_options()
     cookies = Path(options[options.index("--cookies") + 1])
-    assert cookies.read_text().startswith("# Netscape")
+    assert cookies.read_text() == "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tx\n"
     assert stat.S_IMODE(cookies.stat().st_mode) == 0o600
     assert options[-2:] == ["--proxy", "http://proxy.example:8080"]
     cookies.unlink()
     web._cookie_file.cache_clear()
+
+
+def test_pasted_and_exported_cookies_become_a_netscape_file():
+    from pipeline.footage.web import netscape_cookies
+
+    spaces = "# Netscape HTTP Cookie File\n.youtube.com  TRUE  /  TRUE  1800000000  SID  abc\n#HttpOnly_.youtube.com TRUE / TRUE 0 HSID\n"
+    body, domains = netscape_cookies(spaces)
+    assert body.splitlines()[1:] == [".youtube.com\tTRUE\t/\tTRUE\t1800000000\tSID\tabc",
+                                     "#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t0\tHSID\t"]
+    assert domains == ["youtube.com", "youtube.com"]
+    exported = ('[{"domain": ".youtube.com", "hostOnly": false, "path": "/", "secure": true, '
+                '"expirationDate": 1800000000.5, "name": "SID", "value": "abc"}]')
+    assert netscape_cookies(exported)[0].splitlines()[1] == ".youtube.com\tTRUE\t/\tTRUE\t1800000000\tSID\tabc"
+
+
+def test_yt_dlp_failure_keeps_its_error_line(monkeypatch):
+    from pipeline.footage import web
+
+    stderr = ("WARNING: [youtube] cookies are no longer valid\n"
+              "ERROR: [youtube] PT2R9lBS4xw: Sign in to confirm you're not a bot. Use --cookies\n")
+    monkeypatch.setattr(web, "access_options", list)
+    monkeypatch.setattr(web.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=1, stderr=stderr, stdout=""))
+    with pytest.raises(PipelineError, match="access_restricted: ERROR: .*not a bot"):
+        web._yt_dlp("--dump-json", "https://www.youtube.com/shorts/PT2R9lBS4xw", timeout=5)
 
 
 def test_scene_one_gets_the_strongest_shot_for_the_hook():

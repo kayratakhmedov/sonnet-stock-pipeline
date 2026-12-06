@@ -351,7 +351,8 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
     web_settings = settings.footage.get("web", {})
     use_web = bool(web_settings.get("enabled"))
     writer = Claude(settings.llm, context.cost) if entries or use_web else None
-    plan = ShotPlan.model_validate(context.results["shot_plan"])
+    # An editor replacement adds scene_numbers beside the planned scenes.
+    plan = ShotPlan.model_validate({"scenes": context.results["shot_plan"]["scenes"]})
     script = audited_script(context)
     category = script.category
     scene_numbers = context.results["shot_plan"].get("scene_numbers", list(range(1, len(plan.scenes) + 1)))

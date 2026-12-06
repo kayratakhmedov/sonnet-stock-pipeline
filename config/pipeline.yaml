@@ -143,6 +143,8 @@ footage:
     max_sources: 6
     max_source_seconds: 600
     max_source_mb: 250
+    # Event footage on news sites is often 360p or 480p; it is fitted over a blurred fill.
+    min_source_height: 360
     shots_per_source: 36
     min_relevance: 6
     min_quality: 5

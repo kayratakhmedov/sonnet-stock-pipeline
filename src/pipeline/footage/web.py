@@ -120,15 +120,56 @@ def media_from_page(page: str, *, title: str = "", author: str = "", description
     return list(result.values())[:4]
 
 
+def netscape_cookies(text: str) -> tuple[str, list[str]]:
+    """Cookies in the Netscape cookies.txt format yt-dlp reads, and their domains.
+
+    Accepts a cookies.txt file, the same file whose tabs became spaces when it was pasted into a
+    secret, and the JSON list that browser cookie extensions export.
+    """
+    text = text.strip().lstrip("\ufeff")
+    rows = []
+    if text[:1] in "[{":
+        data = json.loads(text)
+        for item in data.get("cookies", []) if isinstance(data, dict) else data:
+            domain = str(item["domain"])
+            subdomains = "FALSE" if item.get("hostOnly") else "TRUE"
+            expires = int(float(item.get("expirationDate") or item.get("expires") or 0))
+            rows.append([domain, subdomains, str(item.get("path") or "/"),
+                         "TRUE" if item.get("secure") else "FALSE", str(max(expires, 0)),
+                         str(item["name"]), str(item.get("value", ""))])
+    else:
+        for line in text.splitlines():
+            line = line.rstrip("\r")
+            if not line.strip() or (line.startswith("#") and not line.startswith("#HttpOnly_")):
+                continue
+            fields = line.split("\t") if "\t" in line else line.split(None, 6)
+            if len(fields) == 6:
+                fields.append("")
+            if len(fields) == 7:
+                rows.append(fields)
+    body = "# Netscape HTTP Cookie File\n" + "".join("\t".join(row) + "\n" for row in rows)
+    return body, [row[0].removeprefix("#HttpOnly_").lstrip(".") for row in rows]
+
+
 @cache
 def _cookie_file() -> str | None:
     """Cookies for platforms that challenge data-centre IPs: a file path or the file's text."""
     if path := os.getenv("YTDLP_COOKIES_FILE", ""):
         return path if Path(path).is_file() else None
     if text := os.getenv("YTDLP_COOKIES", ""):
+        try:
+            body, domains = netscape_cookies(text)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            LOGGER.warning("YTDLP_COOKIES не разобран: нужен cookies.txt (Netscape) или JSON-экспорт cookies")
+            return None
+        youtube = any(domain == "youtube.com" or domain.endswith(".youtube.com") for domain in domains)
+        # Counts and domains only: cookie values never reach the log.
+        LOGGER.info("YTDLP_COOKIES: %s cookies, youtube.com: %s", len(domains), "да" if youtube else "нет")
+        if not domains:
+            return None
         target = Path(gettempdir()) / f"ytdlp-cookies-{os.getpid()}.txt"
         target.touch(mode=0o600, exist_ok=True)
-        target.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        target.write_text(body, encoding="utf-8")
         return str(target)
     return None
 
@@ -151,13 +192,18 @@ def _yt_dlp(*args: str, timeout: int) -> str:
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise PipelineError(f"yt-dlp: {type(exc).__name__}") from exc
     if result.returncode:
-        detail = result.stderr.lower()
+        lines = [line.strip() for line in result.stderr.splitlines() if line.strip()]
+        message = ([line for line in lines if line.startswith("ERROR")] or lines or [""])[-1]
+        detail = message.lower()
         reason = "source_unavailable"
         if any(word in detail for word in ("login", "sign in", "cookies", "private", "403", "bot")):
             reason = "access_restricted"
         elif "no module named" in detail:
             reason = "extractor_missing"
-        raise PipelineError(f"yt-dlp: {reason}")
+        if proxy := os.getenv("YTDLP_PROXY", ""):
+            message = message.replace(proxy, "<proxy>")
+        # yt-dlp's own words say whether cookies, the IP or the format failed.
+        raise PipelineError(f"yt-dlp: {reason}: {message[:240]}" if message else f"yt-dlp: {reason}")
     return result.stdout
 
 

@@ -168,7 +168,7 @@ def _prepare_asset(item: dict, public: Path, name: str, kind: str, seconds: floa
         return target.name
     stream = next((row for row in probe(source)["streams"] if row["codec_type"] == "video"), None)
     window = item.get("source_window")
-    minimum = 600 if kind == "photo" else 720 if window else 1080
+    minimum = 600 if kind == "photo" else 1080 if not window else 360 if item.get("documentary") else 720
     if not stream or min(stream["width"], stream["height"]) < minimum:
         raise PipelineError("У исходного кадра недостаточное разрешение")
     focus = item.get("focus_x", .5)
