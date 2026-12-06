@@ -468,6 +468,13 @@ def plan_story(context: StageContext) -> StoryPlan:
     raise PipelineError("План сюжета не прошёл проверку. " + " | ".join(feedback))
 
 
+def unsupported_correction(claim) -> str:
+    """Tell the writer what to change, not only where: weaker models repeat a bare location."""
+    why = f" Fact check: {claim.evidence}" if claim.evidence else ""
+    return (f"{claim.language} {claim.location}: «{claim.claim}» is not stated in the brief or the research."
+            f"{why} Remove it or replace it with a statement they support, in every language version.")
+
+
 def write_checked(
     context: StageContext, corrections: list[str], previous: Script | None = None,
 ) -> tuple[Script, FactReport]:
@@ -486,8 +493,7 @@ def write_checked(
         script = normalize_script_display(context, script)
         issues = _check_script(context, script)
         facts = check_facts(context, script)
-        issues.extend(f"{c.language} {c.location}: {c.claim} ({c.evidence})"
-                      for c in facts.claims if c.classification == "unsupported")
+        issues.extend(unsupported_correction(c) for c in facts.claims if c.classification == "unsupported")
         if not issues:
             return script, facts
         corrections = [*corrections, *issues]

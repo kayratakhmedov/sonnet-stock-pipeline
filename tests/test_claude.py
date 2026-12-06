@@ -48,7 +48,7 @@ def test_claude_request_path_usage_and_cache(tmp_path, monkeypatch):
         paths.append(request.url.path)
         query = json.loads(request.content)
         assert query["output_config"]["format"]["type"] == "json_schema"
-        assert query["output_config"]["effort"] == "high" and query["stream"] is True
+        assert query["output_config"]["effort"] == "medium" and query["stream"] is True
         return sse({
             "id": "msg-fixture", "usage": {"input_tokens": 100, "output_tokens": 20},
             "model": "claude-opus-5-5", "stop_reason": "end_turn",

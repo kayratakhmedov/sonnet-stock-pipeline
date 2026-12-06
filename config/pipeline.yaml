@@ -55,17 +55,18 @@ llm:
     editor_review: claude-haiku-5-5
     qc: claude-haiku-5-5
     final_audit: claude-haiku-5-5
+  # Haiku 5.5 at high effort thought for 25-40k tokens per call and hit max_tokens; medium is its default.
   effort:
-    research: high
-    script_writer: high
-    fact_guard: high
-    script_audit: high
+    research: medium
+    script_writer: medium
+    fact_guard: medium
+    script_audit: medium
     shot_planner: medium
     clip_ranker: medium
     footage_logger: medium
-    editor_review: high
+    editor_review: medium
     qc: medium
-    final_audit: high
+    final_audit: medium
   output_tokens:
     research: 16384
     script_writer: 32768
