@@ -207,7 +207,9 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
     scenes = [{"scene": number, "voiceover": scene.voiceover, "visual_intent": scene.visual_intent,
                "takeaway": scene.takeaway, "visual_mode": scene.visual_mode}
               for number, scene in enumerate(script.versions[-1].scenes, 1)]
-    digest = json_digest({"scenes": scenes, "settings": settings})
+    # The logger's model is part of the key: its scores decide which shots reach the video.
+    logger = context.snapshot.settings.pipeline.llm.models.get("footage_logger")
+    digest = json_digest({"scenes": scenes, "settings": settings, "logger": logger})
     if saved.is_file() and (cached := read_json(saved)).get("digest") == digest:
         return cached
     cache = context.run_dir.parent.parent / "cache"

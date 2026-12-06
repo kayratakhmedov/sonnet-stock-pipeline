@@ -42,10 +42,12 @@ storage:
   home: null
 
 llm:
-  # Haiku 5.5 writes and does the high-volume work; Sonnet 5.5 (half Opus's price) runs every check.
-  # All-Opus cost about $4 before footage. On Haiku the checks failed: the fact guard rejected Uzbek
-  # lines while quoting the Russian source sentence that supports them, and the script audit pushed
-  # rewrites of a sound script. To raise writing quality, move script_writer to Sonnet next.
+  # Haiku 5.5 writes and does the high-volume work; Sonnet 5.5 (half Opus's price) runs every check
+  # and logs the documentary footage. All-Opus cost about $4 before footage. On Haiku the checks
+  # failed: the fact guard rejected Uzbek lines while quoting the Russian source sentence that
+  # supports them, and the script audit pushed rewrites of a sound script. The Haiku footage logger
+  # scored the same Tokyo replay 8 in one run and 6 in the next, and the real final 5, so the video
+  # fell back to text cards. To raise writing quality, move script_writer to Sonnet next.
   models:
     research: claude-haiku-5-5
     script_writer: claude-haiku-5-5
@@ -53,7 +55,7 @@ llm:
     script_audit: claude-sonnet-5-5
     shot_planner: claude-haiku-5-5
     clip_ranker: claude-haiku-5-5
-    footage_logger: claude-haiku-5-5
+    footage_logger: claude-sonnet-5-5
     editor_review: claude-sonnet-5-5
     qc: claude-haiku-5-5
     final_audit: claude-sonnet-5-5
