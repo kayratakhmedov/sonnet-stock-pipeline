@@ -56,9 +56,11 @@ class ResearchRejected(Exception):
 
 
 class StreamFailure(Exception):
-    def __init__(self, kind: str) -> None:
-        super().__init__(kind)
-        self.retryable = kind in {"overloaded_error", "api_error", "rate_limit_error", "incomplete_stream"}
+    def __init__(self, kind: str, detail: str = "", *, mid_stream: bool = False) -> None:
+        super().__init__(f"{kind}: {detail}" if detail else kind)
+        # An error event after HTTP 200 means the request itself was accepted: try it again.
+        self.retryable = mid_stream or kind in {
+            "overloaded_error", "api_error", "rate_limit_error", "incomplete_stream"}
 
 
 def assemble_stream(lines: Iterable[str]) -> dict:
@@ -92,7 +94,9 @@ def assemble_stream(lines: Iterable[str]) -> dict:
         elif kind == "message_stop":
             finished = True
         elif kind == "error":
-            raise StreamFailure((event.get("error") or {}).get("type") or "api_error")
+            error = event.get("error") or {}
+            raise StreamFailure(error.get("type") or "api_error",
+                                " ".join(str(error.get("message", "")).split())[:240], mid_stream=True)
     if message is None or not finished:
         raise StreamFailure("incomplete_stream")
     message["content"] = [blocks[index] for index in sorted(blocks)]
@@ -338,7 +342,8 @@ class Claude:
                         continue
                     if response.status_code >= 400:
                         response.read()
-                        raise PipelineError(f"Ошибка Claude API (HTTP {response.status_code})")
+                        raise PipelineError(
+                            f"Ошибка Claude API (HTTP {response.status_code}{_api_error(response)})")
                     message = assemble_stream(response.iter_lines())
             except httpx.RequestError as exc:
                 if attempt < 2:
@@ -347,6 +352,7 @@ class Claude:
                 raise PipelineError(f"Ошибка соединения с Claude ({type(exc).__name__})") from exc
             except StreamFailure as exc:
                 if exc.retryable and attempt < 2:
+                    LOGGER.warning("Поток Claude прерван (%s), повторяем запрос", exc)
                     time.sleep(2 ** attempt)
                     continue
                 raise PipelineError(f"Ошибка Claude API ({exc})") from exc

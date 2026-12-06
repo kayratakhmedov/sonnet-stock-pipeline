@@ -231,3 +231,31 @@ def test_schema_rule_violations_get_one_repair_turn(tmp_path, monkeypatch):
     assert [m["role"] for m in repair] == ["user", "assistant", "user"]
     assert "Title has at most two words" in repair[2]["content"][0]["text"]
     assert list((tmp_path / "llm-cache").glob("script_writer-*.invalid-1.json"))
+
+
+def test_mid_stream_error_keeps_its_message_and_is_retried(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.delenv("PIPELINE_SCHEDULED", raising=False)
+    monkeypatch.setattr("pipeline.llm.client.time.sleep", lambda _seconds: None)
+    settings = load_settings(ROOT).pipeline.llm
+    cost = CostTracker(tmp_path / "cost.json", settings.pricing, warn_prompt_tokens=90_000)
+    cost.initialize()
+    calls = []
+
+    def endpoint(request):
+        calls.append(1)
+        error = {"type": "error", "error": {"type": "invalid_request_error", "message": "Something odd"}}
+        start = {"type": "message_start", "message": {"id": "m", "content": [], "usage": {"input_tokens": 1}}}
+        body = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in (start, error))
+        return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+    client_class = httpx.Client
+    monkeypatch.setattr("pipeline.llm.client.httpx.Client", lambda *args, **kwargs:
+                        client_class(*args, **kwargs, transport=httpx.MockTransport(endpoint)))
+    try:
+        Claude(settings, cost).ask("script_audit", "Review", {"subject": "demo"}, Answer)
+    except Exception as exc:  # noqa: BLE001 - the message is what this test reads
+        assert "invalid_request_error: Something odd" in str(exc)
+    else:
+        raise AssertionError("the stream error should surface")
+    assert len(calls) == 3
