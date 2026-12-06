@@ -1,6 +1,8 @@
 from itertools import pairwise
 from pathlib import Path
 
+import pytest
+
 from pipeline.brief_loader import Brief
 from pipeline.cost_tracker import CostTracker
 from pipeline.files import read_yaml
@@ -159,3 +161,24 @@ def test_stock_phrases_are_flagged_in_both_languages(tmp_path):
     assert len(cliche_issues(script)) == 1
     uz.title = "Шуни таъкидлаш керакки, ариза онлайн"
     assert len(cliche_issues(script)) == 1
+
+
+def test_unreadable_source_page_falls_through_to_research(monkeypatch):
+    from types import SimpleNamespace
+
+    from pipeline import source
+    from pipeline.files import PipelineError
+    from pipeline.runner import prepare_brief
+
+    def thin(_url):
+        raise PipelineError("На странице слишком мало основного текста")
+
+    monkeypatch.setattr(source, "read_article", thin)
+    with_facts = Brief(task="Ролик о победе", facts="- Финал 5 декабря", source_url="https://example.org/news")
+    data = prepare_brief(SimpleNamespace(snapshot=SimpleNamespace(brief=with_facts)), None)
+    assert data["source_checked"] and "мало основного текста" in data["source_error"]
+    assert "source_text" not in data
+
+    bare = Brief(source_url="https://example.org/news")
+    with pytest.raises(PipelineError):
+        prepare_brief(SimpleNamespace(snapshot=SimpleNamespace(brief=bare)), None)

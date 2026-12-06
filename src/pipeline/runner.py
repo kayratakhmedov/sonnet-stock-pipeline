@@ -176,9 +176,14 @@ def prepare_brief(context: StageContext, _directory: Path) -> StageResult:
         page = str(brief.source_url)
         try:
             source = read_article(page)
-        except PipelineError:
-            if not ((brief.task or brief.facts) and (social_page(page) or VIDEO_EXTENSION.search(urlsplit(page).path))):
+        except PipelineError as exc:
+            # With a task or facts in the brief, an unreadable page (scripted site, bot wall, video post)
+            # is not fatal: topic research reads the same link with Claude's web fetch.
+            if not (brief.task or brief.facts):
                 raise
+            if not (social_page(page) or VIDEO_EXTENSION.search(urlsplit(page).path)):
+                LOGGER.warning("Текст источника не извлечён, его прочтёт исследование темы: %s", exc)
+                data["source_error"] = str(exc)
             data["source_checked"] = True
         else:
             data.update(source_url=source["url"], source_title=source["title"], source_text=source["text"])
