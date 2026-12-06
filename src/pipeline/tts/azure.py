@@ -90,6 +90,23 @@ def _trim_phrase(pcm: bytes, *, authored_pause: bool,
     return b"".join(segments), left, cuts
 
 
+def _phrase_marks(text: str, start: float, stop: float) -> list[dict]:
+    """Word times spread over one phrase by length, for voices that send no word boundaries.
+
+    Each phrase is a separate request, so its start and end are exact and an estimate can only
+    drift within one sentence. Marked estimated so a better alignment can replace it.
+    """
+    spoken = PAUSES.sub(" ", text).split()
+    weights = [len(word) + 1 for word in spoken]
+    total, elapsed, marks = sum(weights), 0, []
+    for word, weight in zip(spoken, weights, strict=True):
+        left = start + (stop - start) * elapsed / total
+        elapsed += weight
+        marks.append({"text": word, "start": left, "end": start + (stop - start) * elapsed / total,
+                      "estimated": True})
+    return marks
+
+
 def _synthesize(text: str, voice: str, rate: str, output: Path, *,
                 phrases: list[dict] | None = None, **prosody) -> list[dict]:
     import azure.cognitiveservices.speech as sdk
@@ -144,6 +161,8 @@ def _synthesize(text: str, voice: str, rate: str, output: Path, *,
         start = len(track) / (2 * SAMPLE_RATE)
         stop = start + len(chunk) / (2 * SAMPLE_RATE)
         offset = start - trimmed / SAMPLE_RATE
+        if not words:
+            marks.extend(_phrase_marks(phrase["text"], start, stop))
         for word in sorted(words, key=lambda item: item["start"]):
             shift = offset - sum(removed for at, removed in cuts if word["start"] >= at)
             marks.append({**word, "start": min(stop, max(start, word["start"] + shift)),

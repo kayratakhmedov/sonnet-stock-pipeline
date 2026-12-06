@@ -1,6 +1,7 @@
 import wave
 from datetime import timedelta
 from io import BytesIO
+from itertools import pairwise
 from types import SimpleNamespace
 from xml.etree import ElementTree
 
@@ -156,3 +157,11 @@ def test_azure_sends_ssml_and_preserves_available_word_boundaries(
     expected = [{"text": "hayot", "start": .25, "end": pytest.approx(.42)}] if has_boundary else []
     assert marks == expected
     assert output.read_bytes() == pcm.getvalue()
+
+
+def test_a_voice_without_word_boundaries_gets_word_times_inside_each_phrase():
+    marks = azure._phrase_marks("Повтор меняет всё. [pause: 0.3s] Юко отменяют.", 2.0, 4.0)
+    assert [mark["text"] for mark in marks] == ["Повтор", "меняет", "всё.", "Юко", "отменяют."]
+    assert marks[0]["start"] == 2.0 and marks[-1]["end"] == pytest.approx(4.0)
+    assert all(left["end"] == pytest.approx(right["start"]) for left, right in pairwise(marks))
+    assert all(mark["estimated"] for mark in marks)

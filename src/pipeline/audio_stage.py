@@ -103,8 +103,8 @@ def _cache_audio(
         saved, meta = cache / f"{key}.wav", cache / f"{key}.json"
         if saved.is_file() and meta.is_file():
             stored = read_json(meta)
-            if provider == "azure" and stored["alignment"] == "estimated":
-                words, alignment = _align(saved, text, language, settings, stored["words"], "estimated")
+            if provider == "azure" and stored["alignment"] in {"estimated", "phrase"}:
+                words, alignment = _align(saved, text, language, settings, stored["words"], stored["alignment"])
                 stored = {"words": words, "alignment": alignment}
                 if alignment == "whisper":
                     write_json(meta, stored)
@@ -116,6 +116,9 @@ def _cache_audio(
                 clip = Path(temp) / "voice.wav"
                 words = _synthesize(provider, context, text, language, clip, cache, **options)
                 alignment = "word_boundary" if provider in {"azure", "edge"} and words else "estimated"
+                if words and any(word.get("estimated") for word in words):
+                    # Per-phrase estimates from a voice without word boundaries (Azure MAI voices).
+                    alignment = "phrase"
                 words, alignment = _align(clip, text, language, settings, words, alignment)
                 if duration(clip) <= 0.5:
                     raise PipelineError("Слишком короткое аудио")
@@ -135,7 +138,7 @@ def _cache_audio(
 
 def _align(clip: Path, text: str, language: str, settings: dict,
            words: list[dict], alignment: str) -> tuple[list[dict], str]:
-    if alignment != "estimated":
+    if alignment not in {"estimated", "phrase"}:
         return words, alignment
     try:
         recognized = align_whisper.word_boundaries(clip, str(settings.get("whisper_model", "base")), language)
@@ -267,7 +270,7 @@ def mix_timing(voice: dict, wanted: int, editing: EditingSettings | None, *, aut
     lead = editing.opening_seconds if editing else SPEECH_LEAD
     end_card = editing.closing_seconds if editing else 2.5
     speech_length = voice["duration"]
-    if editing and voice["alignment"] in {"word_boundary", "whisper"}:
+    if editing and voice["alignment"] in {"word_boundary", "whisper", "phrase"}:
         speech_length = min(speech_length, voice["scenes"][-1]["end"] + .22)
     ideal = speech_length / (wanted - lead - end_card)
     speed = min(editing.max_speech_speed, max(1., ideal)) if editing else min(1.40, max(.75, ideal))
