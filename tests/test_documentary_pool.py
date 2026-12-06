@@ -14,7 +14,7 @@ from pipeline.media import ffmpeg
 
 
 def _clip(path: Path) -> Path:
-    colours = ["white", "black", "gray"]  # distinct brightness, as at real cuts
+    colours = ["white", "firebrick", "gray"]  # distinct brightness, as at real cuts
     inputs = []
     for colour in colours:
         inputs += ["-f", "lavfi", "-i", f"color={colour}:s=640x360:d=3:r=25"]
@@ -32,6 +32,22 @@ def test_detect_shots_splits_at_camera_cuts_and_keeps_away_from_them(tmp_path):
     sheet = contact_sheet(path, shots, tmp_path / "sheet.jpg")
     with Image.open(sheet) as image:
         assert image.width == 6 * 240 and image.height == 135 + 18
+
+
+def test_detect_shots_leaves_out_a_fade_through_black(tmp_path):
+    # Two subjects joined by a fade through black, as in news montages: the scene score sees no
+    # cut there, so without the black detection both would end up in one shot.
+    path = tmp_path / "montage.mp4"
+    ffmpeg("-loglevel", "error",
+           "-f", "lavfi", "-i", "color=white:s=640x360:d=3:r=25,fade=t=out:st=2.5:d=0.5",
+           "-f", "lavfi", "-i", "color=black:s=640x360:d=1:r=25",
+           "-f", "lavfi", "-i", "color=gray:s=640x360:d=3:r=25,fade=t=in:st=0:d=0.5",
+           "-filter_complex", "[0][1][2]concat=n=3:v=1[v]", "-map", "[v]",
+           "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path))
+    shots = detect_shots(path, 7.0)
+    assert len(shots) == 2
+    assert shots[0][0] >= .25 and shots[0][1] <= 2.6
+    assert shots[1][0] >= 4.1 and shots[1][1] <= 6.75
 
 
 def _source(asset_id: str, shots: list[dict]) -> dict:
@@ -192,7 +208,7 @@ def test_few_video_leads_start_a_footage_research_pass(tmp_path, monkeypatch):
     assert asked == [scenes] and searched[0] == ["https://www.youtube.com/watch?v=aaaaaaaaaaa"]
 
 
-def test_a_pool_waiting_for_the_desk_is_not_saved(tmp_path, monkeypatch):
+def test_a_pool_waiting_for_the_desk_stops_the_run_unsaved(tmp_path, monkeypatch):
     from pipeline.footage import pool as module
     from pipeline.llm.client import DeskPending
 
@@ -217,6 +233,7 @@ def test_a_pool_waiting_for_the_desk_is_not_saved(tmp_path, monkeypatch):
             raise DeskPending("Запрос footage_logger ждёт ответа редакции: llm-cache/x.json")
 
     monkeypatch.setattr(module, "Claude", Desk)
-    result = module.build_pool(context, script, {"scenes": []}, {}, tmp_path / "work")
-    assert result["logged"] == 0 and "ждёт ответа редакции" in result["issues"][0]
+    # The run stops at the footage stage instead of cutting a video without its event footage.
+    with pytest.raises(DeskPending, match="ждёт ответа редакции"):
+        module.build_pool(context, script, {"scenes": []}, {}, tmp_path / "work")
     assert not (run / "documentary-pool.json").exists()

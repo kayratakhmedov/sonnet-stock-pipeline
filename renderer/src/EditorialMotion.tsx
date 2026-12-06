@@ -46,7 +46,7 @@ const Plate = ({accent, scale}: {accent: Accent; scale: number}) => {
       {accent.kind === 'document' && <div style={{fontSize:font.secondary[0]*scale,marginTop:32*scale,lineHeight:1.16,
         borderLeft:'4px solid '+rule,paddingLeft:24*scale}}>{accent.evidence}</div>}
       {accent.rows.map((row,index) => <div key={index} style={{display:'flex',gap:20*scale,
-        opacity:accent.kind==='steps' && frame < (accent.rowFrames?.[index] ?? 0) ? 0 : 1,
+        opacity:['steps','compare'].includes(accent.kind) && frame < (accent.rowFrames?.[index] ?? 0) ? 0 : 1,
         borderTop:'1px solid '+(dark?rule:color.line),marginTop:16*scale,paddingTop:16*scale,
         fontSize:font.secondary[0]*scale,lineHeight:1.13}}>
         {accent.kind === 'steps' && <b style={{color:rule}}>{index+1}</b>}{row}

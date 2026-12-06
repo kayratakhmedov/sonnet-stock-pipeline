@@ -115,6 +115,19 @@ def item_frames(item: dict) -> int | None:
         return None
 
 
+def row_cue(row: str, words: list[dict], default: float) -> float:
+    """When a plate row appears: as its first word is spoken.
+
+    Russian and Uzbek inflect place names ("Париж" is said "в Париже", "Tokio" as "Tokiodagi"),
+    so a word of five letters or more matches by its first five.
+    """
+    first = row.split()[0].strip(".,:;«»—").casefold() if row.split() else ""
+    stem = first[:5] if len(first) >= 5 else None
+    return next((word["start"] for word in words
+                 if (text := word["text"].strip(".,:;«»—").casefold()) == first
+                 or (stem and text.startswith(stem))), default)
+
+
 def paced_cut_points(start: int, end: int, words: list[dict], lengths: list[int | None],
                      shot_frames: int) -> list[int]:
     """Cut a scene into shots of about shot_frames at speech boundaries, within each clip's length.
@@ -328,9 +341,7 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
             if scene.accent:
                 row_frames = []
                 for row in scene.accent.rows:
-                    first = row.split()[0].strip(".,:«»").casefold()
-                    spoken = next((word["start"] for word in scene_words
-                                   if word["text"].strip(".,:«»").casefold() == first), start / FPS)
+                    spoken = row_cue(row, scene_words, start / FPS)
                     row_frames.append(max(0, round(spoken * FPS) - start))
                 scene_data["accent"] = {
                     **scene.accent.model_dump(mode="json"),

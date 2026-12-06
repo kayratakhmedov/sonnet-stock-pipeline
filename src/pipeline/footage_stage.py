@@ -25,7 +25,7 @@ from .footage.semantic import shortlist
 from .footage.storyblocks_stub import Storyblocks
 from .footage.web import MAX_VIDEO_SECONDS, acquire, discover, identified_asset
 from .license_guard import rejection
-from .llm.client import Claude
+from .llm.client import Claude, DeskPending
 from .llm.schemas import Payload, Scene, Script
 from .media import ffmpeg, probe
 from .runner import Stage, StageContext
@@ -372,6 +372,8 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
     if use_web:
         try:
             pool = build_pool(context, script, context.results["shot_plan"], web_settings, directory)
+        except DeskPending:
+            raise
         except PipelineError as exc:
             LOGGER.warning("Хроникальный пул недоступен: %s", exc)
             pool = {"sources": [], "issues": [str(exc)]}

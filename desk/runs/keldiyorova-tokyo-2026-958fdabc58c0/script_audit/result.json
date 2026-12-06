@@ -95,8 +95,8 @@
               "value": "",
               "detail": "",
               "rows": [
-                "2019, Tokio: Abe ğolib",
-                "2024, Parij: Keldiyorova, ippon"
+                "Tokio, 2019: Abe ğolib",
+                "Parij, 2024: Keldiyorova, ippon"
               ],
               "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon (Paris 2024).",
               "source": "https://www.gazeta.uz/ru/2026/12/05/keldiyorova-abe/"
@@ -105,17 +105,17 @@
           {
             "voiceover": "Keyin ikki yildan ortiq tanaffus: qizi tuğildi. Oktyabrda qaytdi va Aktaudagi turnirda ğolib böldi.",
             "on_screen_text": "Ikki yildan ortiq tanaffus",
-            "visual_intent": "Graphic: a break of more than two years after Paris 2024 (birth of her daughter), return in October 2026 with gold at the Aktau Asian Open",
+            "visual_intent": "Close-ups of Diyora Keldiyorova (blue judogi) from the Tokyo Grand Slam 2026 broadcast while the narration tells of her break of more than two years after Paris 2024 (birth of her daughter) and her return in October 2026 with gold in Aktau; the on-screen headline names the break",
             "mood": "news",
             "delivery": "informative",
             "chapter": null,
             "takeaway": "Tanaffus, qizi, Aktauda ğalaba",
             "role": "point",
-            "visual_mode": "graphics",
+            "visual_mode": "footage",
             "illustration": null,
             "accent": {
               "kind": "stat",
-              "heading": "Parijdan keyingi tanaffus",
+              "heading": "Ikki yildan ortiq tanaffus",
               "value": "2+ yil",
               "detail": "Qizi tuğildi. 2026-yil oktyabr: Aktauda oltin",
               "rows": [],
@@ -126,7 +126,7 @@
           {
             "voiceover": "Abe Parijdan beri ilk bor yutqazdi — va yana Keldiyorovaga.",
             "on_screen_text": "Yana Keldiyorova",
-            "visual_intent": "Close-up of Diyora Keldiyorova on the Tokyo mat after the final, JudoTV broadcast",
+            "visual_intent": "After the Tokyo final: Abe (white, UTA ABE JPN on her back) turned away as Keldiyorova (blue) covers her face, then Keldiyorova shaking hands with Abe, the referee behind",
             "mood": "news",
             "delivery": "informative",
             "chapter": null,
@@ -238,8 +238,8 @@
               "value": "",
               "detail": "",
               "rows": [
-                "2019, Токио: победила Абэ",
-                "2024, Париж: Келдиёрова, иппон"
+                "Токио, 2019: победила Абэ",
+                "Париж, 2024: Келдиёрова, иппон"
               ],
               "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon (Paris 2024).",
               "source": "https://www.gazeta.uz/ru/2026/12/05/keldiyorova-abe/"
@@ -248,17 +248,17 @@
           {
             "voiceover": "Потом — больше двух лет без татами: родилась дочь. В октябре — возвращение и победа в Актау.",
             "on_screen_text": "Больше двух лет паузы",
-            "visual_intent": "Graphic: a break of more than two years after Paris 2024 (birth of her daughter), return in October 2026 with gold at the Aktau Asian Open",
+            "visual_intent": "Close-ups of Diyora Keldiyorova (blue judogi) from the Tokyo Grand Slam 2026 broadcast while the narration tells of her break of more than two years after Paris 2024 (birth of her daughter) and her return in October 2026 with gold in Aktau; the on-screen headline names the break",
             "mood": "news",
             "delivery": "informative",
             "chapter": null,
             "takeaway": "Пауза, дочь, победа в Актау",
             "role": "point",
-            "visual_mode": "graphics",
+            "visual_mode": "footage",
             "illustration": null,
             "accent": {
               "kind": "stat",
-              "heading": "Пауза после Парижа",
+              "heading": "Больше двух лет без татами",
               "value": "2+ года",
               "detail": "Рождение дочери. Октябрь 2026: золото в Актау",
               "rows": [],
@@ -269,7 +269,7 @@
           {
             "voiceover": "Для Абэ это первое поражение после Парижа. И снова — от Келдиёровой.",
             "on_screen_text": "Снова Келдиёрова",
-            "visual_intent": "Close-up of Diyora Keldiyorova on the Tokyo mat after the final, JudoTV broadcast",
+            "visual_intent": "After the Tokyo final: Abe (white, UTA ABE JPN on her back) turned away as Keldiyorova (blue) covers her face, then Keldiyorova shaking hands with Abe, the referee behind",
             "mood": "news",
             "delivery": "informative",
             "chapter": null,
@@ -305,7 +305,7 @@
       "Сценарий написан и сверен с фактами редакцией вручную: автоматический аудит Claude не запускался."
     ],
     "model": null,
-    "script_digest": "3d7e646a51c6bccd486f30b1198f69993aee794d08eacae3f83e4a635121f81b"
+    "script_digest": "81da7af9ebce1184ba48d1fc456f45baea0cdf63edfd090669d60ab5d4069c73"
   },
   "story_plan": {
     "angles": [

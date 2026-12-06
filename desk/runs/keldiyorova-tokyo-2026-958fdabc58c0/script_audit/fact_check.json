@@ -45,7 +45,7 @@
     },
     {
       "language": "uz",
-      "claim": "Abe va Keldiyorova Tokio-2026 gaça /  /  / 2019, Tokio: Abe ğolib / 2024, Parij: Keldiyorova, ippon",
+      "claim": "Abe va Keldiyorova Tokio-2026 gaça /  /  / Tokio, 2019: Abe ğolib / Parij, 2024: Keldiyorova, ippon",
       "classification": "supported",
       "location": "scenes[6].accent",
       "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon."
@@ -59,7 +59,7 @@
     },
     {
       "language": "uz",
-      "claim": "Parijdan keyingi tanaffus / 2+ yil / Qizi tuğildi. 2026-yil oktyabr: Aktauda oltin",
+      "claim": "Ikki yildan ortiq tanaffus / 2+ yil / Qizi tuğildi. 2026-yil oktyabr: Aktauda oltin",
       "classification": "supported",
       "location": "scenes[7].accent",
       "evidence": "После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. 17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026"
@@ -136,7 +136,7 @@
     },
     {
       "language": "ru",
-      "claim": "Абэ и Келдиёрова до Токио-2026 /  /  / 2019, Токио: победила Абэ / 2024, Париж: Келдиёрова, иппон",
+      "claim": "Абэ и Келдиёрова до Токио-2026 /  /  / Токио, 2019: победила Абэ / Париж, 2024: Келдиёрова, иппон",
       "classification": "supported",
       "location": "scenes[6].accent",
       "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon."
@@ -150,7 +150,7 @@
     },
     {
       "language": "ru",
-      "claim": "Пауза после Парижа / 2+ года / Рождение дочери. Октябрь 2026: золото в Актау",
+      "claim": "Больше двух лет без татами / 2+ года / Рождение дочери. Октябрь 2026: золото в Актау",
       "classification": "supported",
       "location": "scenes[7].accent",
       "evidence": "После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. 17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026"

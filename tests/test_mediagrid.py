@@ -75,6 +75,18 @@ def test_wide_caption_batches_and_revision_bounds():
     assert timeline["scenes"][0]["accent"]["outFrame"] == 200
 
 
+def test_plate_rows_appear_as_their_inflected_place_is_spoken():
+    from pipeline.timeline_builder import row_cue
+
+    words = [{"text": text, "start": float(i)} for i, text in enumerate(
+        ["Они", "встречались", "и", "раньше:", "в", "Токио", "победила", "Абэ,", "в", "Париже", "—", "Келдиёрова."])]
+    assert row_cue("Токио, 2019: победила Абэ", words, -1.) == 5.
+    assert row_cue("Париж, 2024: Келдиёрова, иппон", words, -1.) == 9.
+    uz = [{"text": text, "start": float(i)} for i, text in enumerate(["Ular", "Tokiodagi", "çempionatda"])]
+    assert row_cue("Tokio, 2019: Abe ğolib", uz, -1.) == 1.
+    assert row_cue("2024: ippon", uz, -1.) == -1.
+
+
 def test_web_guards_drafts_and_current_versions(tmp_path):
     store = RunStore(tmp_path)
     settings = load_settings(ROOT)

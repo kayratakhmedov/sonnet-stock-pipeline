@@ -28,9 +28,15 @@ from .web import acquire, discover, identified_asset
 LOGGER = logging.getLogger(__name__)
 CELL = (240, 135)
 COLUMNS = 6
+# Part of the pool's cache key: shots found by an older detector are logged again.
+DETECTOR = 2
+# The dim frames of a fade to or from black are left out together with the black itself.
+FADE = .25
+# A cut shows the start of a shot, so the contact sheet samples it there, not in the middle.
+OPENING = 1.2
 LOGGER_PROMPT = """You are the footage logger of a news-video desk. The contact sheet shows one
-numbered frame from the middle of every shot of one public video, with its time range. Log every
-shot exactly once.
+numbered frame from the opening of every shot of one public video, with its time range: a cut
+uses the start of a shot, so judge the shot by that frame. Log every shot exactly once.
 
 For each shot give the scene numbers it could illustrate (empty when none), relevance 0-10 for
 the best of those scenes (10: shows exactly the subject and action the scene describes; 6: the
@@ -88,22 +94,37 @@ def shots_needed(script: Script, shot_seconds: float, cap: int = 4) -> dict[int,
 
 
 def detect_shots(path: Path, length: float, *, limit: int = 36) -> list[tuple[float, float]]:
-    """Camera shots inside the source, trimmed away from cuts and split when very long."""
+    """Camera shots inside the source, kept away from cuts and fades, and split when very long.
+
+    News reels are often montages joined by fades through black. A fade changes each frame only a
+    little, so the scene score misses it and one "shot" would hold two subjects and the black
+    between them. Black stretches are therefore gaps between shots, never part of one.
+    """
     output = run_media(
         "ffmpeg", "-hide_banner", "-nostdin", "-threads", "2", "-i", str(path), "-an",
-        "-vf", "scale=320:-2,select='gt(scene,0.3)',showinfo", "-f", "null", "-",
+        "-vf", "scale=320:-2,blackdetect=d=0.08:pix_th=0.12,select='gt(scene,0.3)',showinfo", "-f", "null", "-",
         timeout=max(240, round(length * 1.2)),
     ).stderr
     cuts = sorted({float(value) for value in re.findall(r"pts_time:([0-9.]+)", output)})
-    bounds = [0., *[cut for cut in cuts if 0 < cut < length], length]
+    blacks = sorted((float(left), float(right))
+                    for left, right in re.findall(r"black_start:([0-9.]+) black_end:([0-9.]+)", output))
+    spans, cursor = [], 0.
+    for left, right in blacks:
+        if left - FADE > cursor:
+            spans.append((cursor, left - FADE))
+        cursor = max(cursor, right + FADE)
+    if cursor < length:
+        spans.append((cursor, length))
     shots = []
-    for left, right in pairwise(bounds):
-        left, right = left + .3, right - .3
-        if right - left < 1.6:
-            continue
-        pieces = max(1, math.ceil((right - left) / 7))
-        step = (right - left) / pieces
-        shots.extend((round(left + step * i, 2), round(left + step * (i + 1), 2)) for i in range(pieces))
+    for low, high in spans:
+        bounds = [low, *[cut for cut in cuts if low < cut < high], high]
+        for left, right in pairwise(bounds):
+            left, right = left + .3, right - .3
+            if right - left < 1.6:
+                continue
+            pieces = max(1, math.ceil((right - left) / 7))
+            step = (right - left) / pieces
+            shots.extend((round(left + step * i, 2), round(left + step * (i + 1), 2)) for i in range(pieces))
     if len(shots) > limit:
         # Keep coverage of the whole report rather than its opening minutes.
         shots = [shots[round(i * (len(shots) - 1) / (limit - 1))] for i in range(limit)]
@@ -116,7 +137,8 @@ def contact_sheet(path: Path, shots: list[tuple[float, float]], target: Path) ->
     draw = ImageDraw.Draw(sheet)
     for index, (left, right) in enumerate(shots):
         frame = target.with_name(f"{target.stem}-{index}.jpg")
-        ffmpeg("-loglevel", "error", "-ss", f"{(left + right) / 2:.2f}", "-i", str(path), "-frames:v", "1",
+        ffmpeg("-loglevel", "error", "-ss", f"{left + min(OPENING, (right - left) / 2):.2f}", "-i", str(path),
+               "-frames:v", "1",
                "-vf", f"scale={CELL[0]}:{CELL[1]}:force_original_aspect_ratio=decrease", str(frame))
         x, y = index % COLUMNS * CELL[0], index // COLUMNS * (CELL[1] + 18)
         with Image.open(frame) as image:
@@ -209,7 +231,7 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
               for number, scene in enumerate(script.versions[-1].scenes, 1)]
     # The logger's model is part of the key: its scores decide which shots reach the video.
     logger = context.snapshot.settings.pipeline.llm.models.get("footage_logger")
-    digest = json_digest({"scenes": scenes, "settings": settings, "logger": logger})
+    digest = json_digest({"scenes": scenes, "settings": settings, "logger": logger, "detector": DETECTOR})
     if saved.is_file() and (cached := read_json(saved)).get("digest") == digest:
         return cached
     cache = context.run_dir.parent.parent / "cache"
@@ -255,9 +277,11 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
                                   for i, entry in sorted(logged.items())]})
     result = {"digest": digest, "sources": sources, "issues": issues,
               "searched": len(candidates), "logged": len(sources)}
-    # A pool still waiting for the desk's shot logs is built again once they are on file.
-    if not pending:
-        write_json(saved, result)
+    if pending:
+        # Every request is on file now. Stopping here keeps the run from cutting a video without
+        # its event footage; it resumes at this stage once the desk's shot logs are in llm-cache.
+        raise DeskPending(f"Разметка хроники ждёт ответа редакции: {len(prepared) - len(sources)} видео")
+    write_json(saved, result)
     return result
 
 
