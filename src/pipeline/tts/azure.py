@@ -59,7 +59,13 @@ def _pcm(data: bytes) -> bytes:
         return audio.readframes(audio.getnframes())
 
 
-def _trim_phrase(pcm: bytes, *, authored_pause: bool) -> tuple[bytes, int]:
+def _trim_phrase(pcm: bytes, *, authored_pause: bool,
+                 shorten: bool = False) -> tuple[bytes, int, list[tuple[float, float]]]:
+    """Trim the silence around a phrase; return it, the samples cut in front, and inner cuts.
+
+    An unplanned pause over 1.3 s inside a phrase fails the take. With shorten, as on the last
+    attempt, the pause is cut to 0.6 s instead; each cut is (seconds into the take, seconds removed).
+    """
     samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32)
     step = SAMPLE_RATE // 50
     blocks = np.pad(samples, (0, -len(samples) % step)).reshape(-1, step)
@@ -67,11 +73,21 @@ def _trim_phrase(pcm: bytes, *, authored_pause: bool) -> tuple[bytes, int]:
     active = np.flatnonzero(rms >= max(65., float(rms.max(initial=0)) * .025))
     if not active.size:
         raise PipelineError("Azure Speech вернул тишину вместо реплики")
-    if not authored_pause and np.diff(active).max(initial=0) > 65:
-        raise PipelineError("Azure Speech вернул неожиданную паузу дольше 1,3 с внутри реплики")
     left = max(0, int(active[0]) * step - step)
     right = min(len(samples), (int(active[-1]) + 2) * step)
-    return pcm[left * 2:right * 2], left
+    long_gaps = [] if authored_pause else np.flatnonzero(np.diff(active) > 65)
+    if len(long_gaps) and not shorten:
+        raise PipelineError("Azure Speech вернул неожиданную паузу дольше 1,3 с внутри реплики")
+    keep = 30 * step // 2
+    segments, cuts, position = [], [], left
+    for index in long_gaps:
+        cut_from = (int(active[index]) + 1) * step + keep
+        cut_to = int(active[index + 1]) * step - keep
+        segments.append(pcm[position * 2:cut_from * 2])
+        cuts.append((cut_from / SAMPLE_RATE, (cut_to - cut_from) / SAMPLE_RATE))
+        position = cut_to
+    segments.append(pcm[position * 2:right * 2])
+    return b"".join(segments), left, cuts
 
 
 def _synthesize(text: str, voice: str, rate: str, output: Path, *,
@@ -118,7 +134,9 @@ def _synthesize(text: str, voice: str, rate: str, output: Path, *,
         for attempt in range(2):
             pcm = _pcm(request(ssml))
             try:
-                chunk, trimmed = _trim_phrase(pcm, authored_pause=bool(PAUSES.search(phrase["text"])))
+                # The voice is asked once more before a dramatic pause is edited down.
+                chunk, trimmed, cuts = _trim_phrase(pcm, authored_pause=bool(PAUSES.search(phrase["text"])),
+                                                    shorten=bool(attempt))
                 break
             except PipelineError as exc:
                 if attempt:
@@ -127,8 +145,9 @@ def _synthesize(text: str, voice: str, rate: str, output: Path, *,
         stop = start + len(chunk) / (2 * SAMPLE_RATE)
         offset = start - trimmed / SAMPLE_RATE
         for word in sorted(words, key=lambda item: item["start"]):
-            marks.append({**word, "start": min(stop, max(start, word["start"] + offset)),
-                          "end": min(stop, max(start, word["end"] + offset))})
+            shift = offset - sum(removed for at, removed in cuts if word["start"] >= at)
+            marks.append({**word, "start": min(stop, max(start, word["start"] + shift)),
+                          "end": min(stop, max(start, word["end"] + shift))})
         track.extend(chunk)
         if index + 1 < len(phrases):
             track.extend(bytes(2 * round(SAMPLE_RATE * phrase["pause_ms"] / 1000)))

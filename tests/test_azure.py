@@ -64,9 +64,17 @@ def test_delivery_uses_separate_azure_requests_and_controlled_pause(tmp_path, mo
     assert styled.find(".//{*}express-as").attrib == {"style": "caringempathy"}
     with wave.open(str(output), "rb") as audio:
         assert audio.getnframes() / rate == pytest.approx(1.19)
+
+
+def test_a_long_unplanned_pause_fails_a_take_and_is_edited_down_on_the_last_one():
+    rate = azure.SAMPLE_RATE
     unexpected = b"\x11\x1f" * (rate // 2) + bytes(4 * rate) + b"\x11\x1f" * (rate // 2)
     with pytest.raises(PipelineError, match="неожиданную паузу"):
         azure._trim_phrase(unexpected, authored_pause=False)
+    edited, front, cuts = azure._trim_phrase(unexpected, authored_pause=False, shorten=True)
+    assert front == 0 and len(cuts) == 1
+    assert len(edited) / 2 / rate == pytest.approx(1.0 + .6 + .02, abs=.03)
+    assert cuts[0][0] == pytest.approx(.5 + .3, abs=.03) and cuts[0][1] == pytest.approx(2 - .6, abs=.03)
 
 
 def test_azure_ssml_keeps_pitch_and_supported_voice_style_separate():
