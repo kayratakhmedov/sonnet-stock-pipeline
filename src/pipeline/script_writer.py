@@ -174,7 +174,9 @@ For each language version, in this order:
    opening is a topic label rather than news, the video retells a press release in its order,
    the viewer never learns why it matters to them, the ending is a slogan or detached from the
    opening, or either version reads like a literal translation. In language_note cite concrete
-   examples of natural idiom or translationese.
+   examples of natural idiom or translationese. The Uzbek version is written in the new Latin
+   alphabet on purpose (ö, ğ, ş, ç and the ’ tutuq instead of o‘, g‘, sh, ch): judge its words
+   and syntax, never these letters.
 4. Hooks. Compare hook 0 with hook 1, then the winner with hook 2. Prefer the hook that is
    specific and makes the viewer need the answer.
 5. Scores. Score every rubric criterion against its anchors. Give 9 only when the script
@@ -431,6 +433,8 @@ def check_facts(context: StageContext, script: Script) -> FactReport:
                 "brief": context.results["brief"], "research_excerpts": excerpts, "fields_by_language": pending,
             }, FactReport)
             for claim in found.claims:
+                # The guard sometimes names a field "uz.title" instead of "title".
+                claim.location = claim.location.removeprefix(f"{claim.language}.")
                 statement = fields.get(claim.language, {}).get(claim.location, "")
                 quoted = _plain(claim.claim)
                 canonical = _plain(statement)

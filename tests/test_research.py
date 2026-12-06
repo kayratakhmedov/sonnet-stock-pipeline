@@ -94,7 +94,7 @@ def test_fact_guard_accepts_cited_research_and_elided_quotations(tmp_path, monke
             claims = []
             for location, text in payload["fields_by_language"]["ru"].items():
                 if location == "scene.2.voiceover":
-                    claims.append(Claim(language="ru", location=location, claim=text, classification="supported",
+                    claims.append(Claim(language="ru", location=f"ru.{location}", claim=text, classification="supported",
                                         evidence="«С 1 марта 2026 года заявление… только через my.gov.uz»"))
                 else:
                     claims.append(Claim(language="ru", location=location, claim=text,

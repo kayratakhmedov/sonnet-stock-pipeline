@@ -277,6 +277,10 @@ def assign(pool: dict, needs: dict[int, int], settings: dict, used: set[str],
             blocked = BLOCKING & set(shot["issues"])
             if "talking_head" in shot["issues"] and shot["relevance"] < 8:
                 blocked.add("talking_head")
+            # A broadcast score bar is acceptable on the exact moment the scene describes: that
+            # replay exists nowhere else. On anything looser the text clashes for nothing.
+            if shot["relevance"] >= 7:
+                blocked.discard("burned_in_text")
             if blocked or shot["relevance"] < minimum_relevance or shot["quality"] < minimum_quality:
                 continue
             left, right = shot["window"]

@@ -49,12 +49,16 @@ def test_a_corner_logo_does_not_block_event_footage_but_a_dominant_watermark_doe
                                                 {"issues": ["dominant_watermark"], "relevance": 10}])]}
     chosen = assign(pool, {1: 2}, {"min_relevance": 6, "min_quality": 5}, set(), [1])
     assert [item["credit"]["id"] for item in chosen[1]] == ["aaaaaaaaaaa@0.30"]
+    scorebar = {"sources": [_source("bbbbbbbbbbb", [{"issues": ["burned_in_text"], "relevance": 8},
+                                                    {"issues": ["burned_in_text"], "relevance": 6}])]}
+    chosen = assign(scorebar, {1: 2}, {"min_relevance": 6, "min_quality": 5}, set(), [1])
+    assert [item["credit"]["id"] for item in chosen[1]] == ["bbbbbbbbbbb@0.30"]
 
 
 def test_assign_uses_the_best_unused_shots_and_varies_framing():
     pool = {"sources": [
         _source("aaaaaaaaaaa", [{"relevance": 10}, {"relevance": 9}, {"framing": "close", "relevance": 8},
-                                {"issues": ["burned_in_text"], "relevance": 10},
+                                {"issues": ["burned_in_text"], "relevance": 6},
                                 {"issues": ["talking_head"], "relevance": 7},
                                 {"quality": 3}, {"scenes": [2], "relevance": 6}]),
         _source("bbbbbbbbbbb", [{"scenes": [2], "relevance": 9}]),
