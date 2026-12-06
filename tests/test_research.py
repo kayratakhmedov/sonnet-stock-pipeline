@@ -182,3 +182,66 @@ def test_unreadable_source_page_falls_through_to_research(monkeypatch):
     bare = Brief(source_url="https://example.org/news")
     with pytest.raises(PipelineError):
         prepare_brief(SimpleNamespace(snapshot=SimpleNamespace(brief=bare)), None)
+
+
+def test_unverifiable_audit_rewrite_keeps_the_checked_script(tmp_path, monkeypatch):
+    from pipeline.files import PipelineError
+
+    context = _context(tmp_path)
+    script = _fixture(context)
+    context.results["script"] = {"script": script.model_dump(), "facts": {"claims": []}}
+    criteria = read_yaml(ROOT / "config/audit_rubric.yaml")["criteria"]
+
+    class Reviewer:
+        def ask(self, role, prompt, payload, schema):
+            scenes = payload["script"]["versions"][0]["scenes"]
+            return ScriptReview(languages=[LanguageAudit(
+                language="ru", selected_hook=0, hook_reason="Конкретнее", corrections=["Усилить финал"],
+                scores=[Criterion(criterion=c, score=4, reason="Слабо") for c in criteria],
+                scenes=[SceneReview(scene=i, outcome="pass", visual_evidence="Кадр показывает действие",
+                                    evidence=scene["voiceover"]) for i, scene in enumerate(scenes, 1)],
+                transitions=[TransitionReview(into_scene=i, previous_quote=left["voiceover"],
+                                              next_quote=right["voiceover"], outcome="pass", reason="Следствие")
+                             for i, (left, right) in enumerate(pairwise(scenes), 2)],
+                story=StoryReview(payoff_scene=len(scenes), payoff_quote=scenes[-1]["voiceover"],
+                                  outcome="pass", reason="Ответ", language_note="Живая речь"),
+            )])
+
+    def unverifiable(*_):
+        raise PipelineError("Fact Guard остановил сценарий после двух исправлений. ru scene.8")
+
+    monkeypatch.setattr("pipeline.script_writer._client", lambda _: Reviewer())
+    monkeypatch.setattr("pipeline.script_writer.write_checked", unverifiable)
+    result = audit_stage(context, context.run_dir)
+    assert result["audit"]["status"] == "needs_human"
+    assert result["script"] == script.model_dump(mode="json")
+    assert any("не прошла проверку фактов" in issue for issue in result["audit"]["issues"])
+
+
+def test_fact_corrections_reach_the_writer_apart_from_review_notes(tmp_path, monkeypatch):
+    from pipeline.script_writer import write_checked
+
+    context = _context(tmp_path)
+    monkeypatch.setattr("pipeline.script_writer._mock", lambda _: False)
+    script = _fixture(context)
+    payloads, checks = [], []
+
+    class Writer:
+        def ask(self, role, prompt, payload, schema):
+            payloads.append(payload)
+            return script
+
+    def check(_context, _script):
+        checks.append(1)
+        claims = [] if len(checks) > 1 else [Claim(language="ru", location="scene.8.voiceover",
+                                                   claim="Через два месяца", classification="unsupported",
+                                                   evidence="")]
+        return FactReport(claims=claims)
+
+    monkeypatch.setattr("pipeline.script_writer._client", lambda _: Writer())
+    monkeypatch.setattr("pipeline.script_writer.check_facts", check)
+    monkeypatch.setattr("pipeline.script_writer._check_script", lambda *_: [])
+    write_checked(context, ["Финал: «Через два месяца — Токио»"])
+    assert "fact_corrections" not in payloads[0]
+    assert payloads[1]["corrections"] == ["Финал: «Через два месяца — Токио»"]
+    assert "«Через два месяца» is not stated" in payloads[1]["fact_corrections"][0]
