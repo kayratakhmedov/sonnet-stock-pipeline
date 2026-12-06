@@ -73,13 +73,28 @@ def latest_manifest(output: Path) -> dict | None:
     return read_json(max(manifests, key=lambda path: int(path.parent.name[1:]))) if manifests else None
 
 
+def packaged_version(root: Path, videos: dict[str, str | None]) -> tuple[dict | None, int]:
+    """Return the manifest that already holds these audited files, or the next version number.
+
+    A run resumed with --redo audits new files: they become the next version beside the earlier
+    ones instead of being hidden behind a manifest of the old files.
+    """
+    latest = latest_manifest(root)
+    if latest and latest.get("videos") == videos:
+        return latest, latest["version"]
+    return None, latest["version"] + 1 if latest else 1
+
+
 def package(context: StageContext, _directory: Path) -> dict:
     stage = context.run_dir / "final_audit"
     root = context.run_dir.parent.parent / "output" / context.snapshot.run_id
     root.mkdir(parents=True, exist_ok=True)
-    target = root / "v1"
-    if (target / "manifest.json").exists():
-        return read_json(target / "manifest.json")
+    videos = {f"{entry['language']}-{entry['format']}": entry.get("video_sha256")
+              for entry in context.results["final_audit"]["versions"]}
+    existing, number = packaged_version(root, videos)
+    if existing:
+        return existing
+    target = root / f"v{number}"
     script = audited_script(context)
     voices = {voice["language"]: voice for voice in context.results["music"]["versions"]}
     media_cost = context.cost.report().model_dump(mode="json")
@@ -142,8 +157,8 @@ def package(context: StageContext, _directory: Path) -> dict:
             write_json(draft / key / "final_audit.json", metadata["final_audit"])
             entries.append({"language": lang, "format": aspect, "path": key,
                             "duration": entry["metrics"]["duration"], "verdict": entry["verdict"]})
-        manifest = {"run_id": context.snapshot.run_id, "version": 1, "directory": str(target),
-                    "versions": entries, "api_cost_usd": media_cost["total_usd"]}
+        manifest = {"run_id": context.snapshot.run_id, "version": number, "directory": str(target),
+                    "versions": entries, "videos": videos, "api_cost_usd": media_cost["total_usd"]}
         manifest["status"] = package_status(manifest)
         write_json(draft / "manifest.json", manifest)
         draft.rename(target)

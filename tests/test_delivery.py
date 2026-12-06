@@ -229,3 +229,17 @@ def test_final_audit_rejects_all_graphics_even_with_perfect_scores(tmp_path, mon
     assert entry['verdict'] == 'needs_human'
     assert 'Недостаточно времени с видео или фото' in entry['issues']
     assert entry['history'][0]['scores'][0]['score'] == 10
+
+
+def test_a_redone_audit_is_packaged_as_the_next_version(tmp_path):
+    from pipeline.files import write_json
+    from pipeline.packager import packaged_version
+
+    videos = {"uz-9x16": "aaa", "ru-9x16": "bbb"}
+    assert packaged_version(tmp_path, videos) == (None, 1)
+    # A manifest written before the files were recorded is never mistaken for the new files.
+    write_json(tmp_path / "v1/manifest.json", {"version": 1, "versions": []})
+    assert packaged_version(tmp_path, videos) == (None, 2)
+    write_json(tmp_path / "v2/manifest.json", {"version": 2, "versions": [], "videos": videos})
+    assert packaged_version(tmp_path, videos)[1] == 2 and packaged_version(tmp_path, videos)[0]["version"] == 2
+    assert packaged_version(tmp_path, {**videos, "ru-9x16": "ccc"}) == (None, 3)
