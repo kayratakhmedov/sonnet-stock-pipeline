@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from pipeline.footage.base import Asset
-from pipeline.footage.web import media_from_page, social_page
+from pipeline.footage.web import discover, media_from_page, social_page
 from pipeline.footage_stage import Rating, select_footage, source_windows
 from pipeline.timeline_builder import _scene_shots
 
@@ -77,3 +77,14 @@ def test_verified_web_excerpt_wins_and_is_used_for_the_actual_cut(tmp_path, monk
     rating.event_evidence = "a different opening"
     scene, = select_footage(context, tmp_path)["scenes"]
     assert scene["reason"] == "no_verified_event_video" and not scene["items"]
+
+
+def test_search_results_are_cached_in_a_fresh_container(tmp_path, monkeypatch):
+    hit = {"url": "https://www.youtube.com/watch?v=abcdefghijk", "title": "Tokyo final"}
+    monkeypatch.delenv("BRAVE_SEARCH_API_KEY", raising=False)
+    monkeypatch.setattr("pipeline.footage.web._youtube_search", lambda query: [hit])
+    monkeypatch.setattr("pipeline.footage.web.media_from_page", lambda url, **_: [])
+    cache = tmp_path / "cache" / "web-search"
+    _, issues = discover("Keldiyorova Tokyo final", [], cache, {"max_candidates": 2})
+    assert issues == ["no_brave_search_key"]
+    assert len(list(cache.glob("*.json"))) == 1

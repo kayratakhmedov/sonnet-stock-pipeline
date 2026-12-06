@@ -59,6 +59,8 @@ def read_json(path: Path) -> Any:
 
 def write_json(path: Path, data: Any) -> None:
     text = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    # Caches such as cache/web-search start empty in a fresh container.
+    path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}-", delete=False,
     ) as handle:
