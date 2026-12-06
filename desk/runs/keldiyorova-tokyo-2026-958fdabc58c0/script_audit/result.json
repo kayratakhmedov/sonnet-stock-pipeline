@@ -98,7 +98,8 @@
                 "2019, Tokio: Abe ğolib",
                 "2024, Parij: Keldiyorova, ippon"
               ],
-              "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon (Paris 2024)."
+              "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon (Paris 2024).",
+              "source": "https://www.gazeta.uz/ru/2026/12/05/keldiyorova-abe/"
             }
           },
           {
@@ -118,7 +119,8 @@
               "value": "2+ yil",
               "detail": "Qizi tuğildi. 2026-yil oktyabr: Aktauda oltin",
               "rows": [],
-              "evidence": "Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва."
+              "evidence": "Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва.",
+              "source": "https://www.uznews.uz/ru/news/113555"
             }
           },
           {
@@ -135,7 +137,7 @@
             "accent": null
           }
         ],
-        "cta": "Rasmiy natija: IJF, ijf.org/news/52-kg-diyora-keldiyorova-takes-gold",
+        "cta": "Rasmiy natija — IJF saytida",
         "title": "Keldiyorova yana Abeni yengdi: Tokio Katta şlemi oltini",
         "description": "2026-yil 5-dekabrda Diyora Keldiyorova Tokiodagi Katta şlem turnirida 52 kg vazn toifasi finalida ğolib böldi. Turnir oldidan Uta Abe jahon reytingida birinçi, Keldiyorova esa 63-örinda edi. Videotakrordan söng Abening yukosi bekor qilindi, hakamlar hay’ati uning partyerdagi oğriqli usulini taqiqlangan deb topdi va Abega hansoku-make berildi. Archysport ma’lumotiga köra, bu Abening Parij-2024 Olimpiadasidan keyingi birinçi mağlubiyati; Parijda uni Keldiyorova ippon bilan yenggan edi. Keldiyorova ikki yildan ortiq tanaffusdan söng, 2026-yil oktyabrda tatamiga qaytdi va Aktaudagi Asian Open turnirida ğolib böldi. Bu tanaffus davrida uning qizi tuğildi.",
         "hashtags": [
@@ -239,7 +241,8 @@
                 "2019, Токио: победила Абэ",
                 "2024, Париж: Келдиёрова, иппон"
               ],
-              "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon (Paris 2024)."
+              "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon (Paris 2024).",
+              "source": "https://www.gazeta.uz/ru/2026/12/05/keldiyorova-abe/"
             }
           },
           {
@@ -259,7 +262,8 @@
               "value": "2+ года",
               "detail": "Рождение дочери. Октябрь 2026: золото в Актау",
               "rows": [],
-              "evidence": "Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва."
+              "evidence": "Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва.",
+              "source": "https://www.uznews.uz/ru/news/113555"
             }
           },
           {
@@ -276,7 +280,7 @@
             "accent": null
           }
         ],
-        "cta": "Официальный результат: IJF, ijf.org/news/52-kg-diyora-keldiyorova-takes-gold",
+        "cta": "Официальный результат — на сайте IJF",
         "title": "Келдиёрова снова обыграла Абэ: золото Большого шлема в Токио",
         "description": "5 декабря 2026 года Диёра Келдиёрова выиграла финал Большого шлема в Токио в категории до 52 кг. Перед турниром Ута Абэ была первой в мировом рейтинге, Келдиёрова — 63-й. После видеоповтора юко Абэ отменили, судейская комиссия признала её болевой приём в партере запрещённым, Абэ получила хансоку-маке. По данным Archysport, это первое поражение Абэ после Олимпиады-2024, где её на иппон бросила Келдиёрова. Келдиёрова вернулась на татами в октябре 2026 года после перерыва более двух лет, за который у неё родилась дочь, и выиграла Asian Open в Актау.",
         "hashtags": [
@@ -301,7 +305,7 @@
       "Сценарий написан и сверен с фактами редакцией вручную: автоматический аудит Claude не запускался."
     ],
     "model": null,
-    "script_digest": "53b067e4a0b91f0d28b3d6ebd853d2f96cb46c0f2d3548597ffc7c6704c5d0e9"
+    "script_digest": "3d7e646a51c6bccd486f30b1198f69993aee794d08eacae3f83e4a635121f81b"
   },
   "story_plan": {
     "angles": [

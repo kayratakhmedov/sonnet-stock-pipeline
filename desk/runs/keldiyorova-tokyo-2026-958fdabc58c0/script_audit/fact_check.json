@@ -87,7 +87,7 @@
     },
     {
       "language": "uz",
-      "claim": "Rasmiy natija: IJF, ijf.org/news/52-kg-diyora-keldiyorova-takes-gold",
+      "claim": "Rasmiy natija — IJF saytida",
       "classification": "not_factual",
       "location": "cta",
       "evidence": ""
@@ -178,7 +178,7 @@
     },
     {
       "language": "ru",
-      "claim": "Официальный результат: IJF, ijf.org/news/52-kg-diyora-keldiyorova-takes-gold",
+      "claim": "Официальный результат — на сайте IJF",
       "classification": "not_factual",
       "location": "cta",
       "evidence": ""
