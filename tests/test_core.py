@@ -216,3 +216,20 @@ def test_resumed_run_takes_the_current_claude_models(tmp_path):
     assert resumed.settings.pipeline.llm.models == current.pipeline.llm.models
     assert store.load(saved.run_id).settings.pipeline.llm == current.pipeline.llm
     assert resumed.settings.pipeline.footage == older.pipeline.footage
+
+
+def test_resume_can_redo_a_stage_and_the_stages_after_it(tmp_path):
+    from argparse import Namespace
+
+    from pipeline.cli import resume_run
+
+    store = RunStore(tmp_path)
+    saved = store.create(Brief(task="Ролик о победе"), load_settings(ROOT), lang=None)
+    directory = store.directory(saved.run_id)
+    for name in ("brief", "script", "script_audit", "shot_plan"):
+        (directory / name).mkdir()
+    args = Namespace(resume=saved.run_id, lang=None, config=None, style=None, brief=None, redo="script_audit")
+    resume_run(args, store, load_settings(ROOT))
+    assert sorted(path.name for path in directory.iterdir() if path.is_dir()) == ["brief", "script"]
+    with pytest.raises(PipelineError, match="Неизвестный этап"):
+        resume_run(Namespace(**{**vars(args), "redo": "scripts"}), store, load_settings(ROOT))

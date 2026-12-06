@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import shutil
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -25,6 +26,7 @@ def parser() -> argparse.ArgumentParser:
     run = commands.add_parser("run", help="Запустить YAML-бриф или возобновить работу")
     run.add_argument("--brief", type=Path, help="Файл с брифом")
     run.add_argument("--resume", metavar="RUN_ID", help="Идентификатор сохранённого запуска")
+    run.add_argument("--redo", metavar="STAGE", help="С --resume: выполнить заново этот и следующие этапы")
 
     quick = commands.add_parser("quick", help="Создать запуск без YAML-брифа")
     quick.add_argument("--agency", help="Название ведомства")
@@ -73,6 +75,18 @@ def resume_run(args: argparse.Namespace, store: RunStore, requested: Settings) -
             brief = brief.model_copy(update={"languages": [saved.language_override]})
         if brief != saved.brief:
             raise PipelineError("Бриф отличается от сохранённого. Создайте новый запуск")
+    if redo := getattr(args, "redo", None):
+        # After a fix to a check, its stage and everything built on its result run again;
+        # earlier stages keep their results and the Claude replies cached for them.
+        from .production import STAGES
+
+        names = [stage.name for stage in STAGES]
+        if redo not in names:
+            raise PipelineError(f"Неизвестный этап: {redo}")
+        directory = store.directory(saved.run_id)
+        for name in names[names.index(redo):]:
+            shutil.rmtree(directory / name, ignore_errors=True)
+        LOGGER.info("Этап %s и следующие выполняются заново", redo)
     return saved
 
 
@@ -96,6 +110,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = cli.parse_args(argv)
     if args.command == "run" and not args.brief and not args.resume:
         cli.error("для run требуется --brief или --resume")
+    if args.command == "run" and args.redo and not args.resume:
+        cli.error("--redo работает только вместе с --resume")
 
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     logging.getLogger("httpx").setLevel(logging.WARNING)

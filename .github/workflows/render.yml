@@ -14,6 +14,10 @@ on:
         description: Actions run ID whose artifact holds an interrupted run of this brief (optional)
         required: false
         default: ''
+      redo_from:
+        description: With resume_from, run this stage and the ones after it again (e.g. script_audit)
+        required: false
+        default: ''
   schedule:
     - cron: '23 3 * * *'
 
@@ -54,6 +58,7 @@ jobs:
           BRIEF_PATH: ${{ inputs.brief }}
           MOCK_MODE: ${{ inputs.mock }}
           RESUME_FROM: ${{ inputs.resume_from }}
+          REDO_FROM: ${{ inputs.redo_from }}
           EVENT_NAME: ${{ github.event_name }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -89,6 +94,7 @@ jobs:
               fi
               # --brief makes the pipeline refuse a saved run made from a different brief.
               command=(pipeline run --resume "$previous" --brief "$BRIEF_PATH")
+              if [[ -n "$REDO_FROM" ]]; then command+=(--redo "$REDO_FROM"); fi
             fi
             if [[ "$MOCK_MODE" == true ]]; then command+=(--mock); fi
           fi
