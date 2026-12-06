@@ -164,8 +164,12 @@ def paced_cut_points(start: int, end: int, words: list[dict], lengths: list[int 
         latest = min(previous + capacity(lengths[index - 1]), end - MIN_SHOT * later)
         if latest < previous + MIN_SHOT:
             break
-        target = min(max(start + total * index / count, previous + MIN_SHOT), latest)
-        options = [frame for frame in boundaries if previous + MIN_SHOT <= frame <= latest]
+        # The clips after this cut must carry the rest of the scene, or it ends on a flash of
+        # text card. When even all of them cannot, the cut waits as long as this clip lasts.
+        rest = sum(capacity(length) for length in lengths[index:count])
+        earliest = min(max(previous + MIN_SHOT, end - rest), latest)
+        target = min(max(start + total * index / count, earliest), latest)
+        options = [frame for frame in boundaries if earliest <= frame <= latest]
         if not options:
             # No speech boundary fits this clip: cut at its end rather than leave an empty frame.
             options = [latest]

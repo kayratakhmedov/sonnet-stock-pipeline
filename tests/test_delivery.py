@@ -69,6 +69,10 @@ def test_paced_cuts_follow_speech_and_never_outrun_a_clip():
     short = paced_cut_points(0, 240, words, [45, 300], 300)
     assert len(short) == 3 and short[1] <= 45 + 15
     assert paced_cut_points(0, 240, words, [None], 78) == [0, 240]
+    # A 5 s clip then a 2.3 s one over a 6.7 s scene: the cut comes late enough for the second
+    # clip to reach the end, instead of halfway and a text card for the last 0.3 s.
+    late = paced_cut_points(0, 201, words, [151, 68], 78)
+    assert len(late) == 3 and 201 - late[1] <= 68 + 15 and late[1] <= 151 + 15
 
 
 def test_editorial_cut_prefers_phrase_boundary_and_preserves_approved_footage():

@@ -29,7 +29,9 @@ editing:
   opening_seconds: 0.18
   closing_seconds: 1.3
   max_speech_speed: 1.12
-  music_gain: 0.18
+  # At 0.18 the Keldiyorova short's bed sat only 6-7 dB under the voice between phrases; a news
+  # voice wants 10 dB or more, so the bed is 3.5 dB lower.
+  music_gain: 0.12
   # Measured on run 18: the Russian MAI voice read 619 characters in 53.9 s (11.5 a second), Madina
   # 645 in 45.6 s (14.1). The writer's character budget per language uses these, with some margin.
   characters_per_second: {ru: 11.0, uz: 13.5}
