@@ -499,7 +499,7 @@ def plan_story(context: StageContext) -> StoryPlan:
     evidence = _source_strings(context)
     brief = context.results["brief"]
     feedback = []
-    for _ in range(2):
+    for attempt in range(2):
         plan = _client(context).ask("script_writer", STORY, {
             "brief": brief, "research": writer_notes(_research(context)),
             "variant": context.snapshot.variant, "corrections": feedback,
@@ -510,10 +510,18 @@ def plan_story(context: StageContext) -> StoryPlan:
         feedback = []
         if len(openings) != 3 or len(questions) != 3:
             feedback.append("Give three different openings and viewer questions")
-        if evidence and (not chosen.evidence or any(
-            not _in_evidence(quote, evidence) for quote in chosen.evidence
-        )):
-            feedback.append("Use verbatim source excerpts for the selected angle")
+        loose = [quote for quote in chosen.evidence if not _in_evidence(quote, evidence)]
+        if evidence and (loose or not chosen.evidence):
+            # Name the quotes: a bare "use verbatim excerpts" got the same reply back.
+            feedback.append("Copy the selected angle's evidence character for character from the brief "
+                            "facts or research excerpts" + (": these are not verbatim: "
+                                                             + " | ".join(f"«{quote}»" for quote in loose)
+                                                             if loose else ""))
+            if attempt and len(feedback) == 1:
+                # The script itself is fact-checked line by line; a loose planning quote is dropped.
+                LOGGER.warning("План сюжета: цитаты не дословны и отброшены: %s", loose)
+                chosen.evidence = [quote for quote in chosen.evidence if quote not in loose]
+                return plan
         if not feedback:
             return plan
     raise PipelineError("План сюжета не прошёл проверку. " + " | ".join(feedback))

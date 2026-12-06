@@ -271,3 +271,27 @@ def test_fact_corrections_reach_the_writer_apart_from_review_notes(tmp_path, mon
     assert "fact_corrections" not in payloads[0]
     assert payloads[1]["corrections"] == ["Финал: «Через два месяца — Токио»"]
     assert "«Через два месяца» is not stated" in payloads[1]["fact_corrections"][0]
+
+
+def test_story_plan_names_loose_quotes_and_drops_them_on_the_last_try(tmp_path, monkeypatch):
+    from pipeline.llm.schemas import StoryAngle, StoryPlan
+    from pipeline.script_writer import plan_story
+
+    context = _context(tmp_path)
+    context.results["brief"] = {"facts": "- Финал 5 декабря, Токио. Золото досталось Келдиёровой."}
+    sent = []
+
+    def angle(n, evidence):
+        return StoryAngle(opening=f"Начало {n}", question=f"Вопрос {n}", turning_point="Повтор",
+                          payoff="Золото", evidence=evidence)
+
+    class Writer:
+        def ask(self, role, prompt, payload, schema):
+            sent.append(payload["corrections"])
+            return StoryPlan(angles=[angle(0, ["Золото досталось Келдиёровой.", "Абэ проиграла дома"]),
+                                     angle(1, []), angle(2, [])], selected=0, reason="Сильнее")
+
+    monkeypatch.setattr("pipeline.script_writer._client", lambda _: Writer())
+    plan = plan_story(context)
+    assert sent[0] == [] and "«Абэ проиграла дома»" in sent[1][0]
+    assert plan.angles[0].evidence == ["Золото досталось Келдиёровой."]
