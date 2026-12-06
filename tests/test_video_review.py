@@ -3,10 +3,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from pipeline.media import ffmpeg
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".claude/skills/video-review/scripts/watch_video.py"
+# The production image leaves agent tooling out (.dockerignore), so CI inside Docker skips this.
+pytestmark = pytest.mark.skipif(not SCRIPT.exists(), reason="video-review skill is not in this checkout")
 
 
 def test_video_review_lays_out_picture_sound_and_words(tmp_path):
