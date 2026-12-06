@@ -437,7 +437,7 @@ def check_facts(context: StageContext, script: Script) -> FactReport:
     for version in script.versions:
         statements = {"title": version.title, "cta": version.cta, "description": version.description}
         statements.update({f"hook.{i}": hook for i, hook in enumerate(version.hook_options, 1)})
-        statements.update({f"hashtag.{i}": tag for i, tag in enumerate(version.hashtags, 1)})
+        # Hashtags are labels, not claims: checking "#Токио" only produced false rejections.
         for i, scene in enumerate(version.scenes, 1):
             statements[f"scene.{i}.voiceover"] = scene.voiceover
             statements[f"scene.{i}.on_screen_text"] = scene.on_screen_text

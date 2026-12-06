@@ -124,6 +124,7 @@ def test_fields_the_fact_guard_skipped_are_checked_in_a_second_pass(tmp_path, mo
     monkeypatch.setattr("pipeline.script_writer._client", lambda _: Guard())
     report = check_facts(context, script)
     assert asked[1] == {"description"}
+    assert not any(location.startswith("hashtag") for location in asked[0])
     assert not [claim for claim in report.claims if claim.classification == "unsupported"]
 
 
