@@ -42,21 +42,21 @@ storage:
   home: null
 
 llm:
-  # Haiku 5.5 runs almost every role to keep a video cheap (all-Opus cost about $4 before footage).
-  # The fact guard stays on Opus: on Haiku it rejected Uzbek lines while quoting the Russian source
-  # sentence that supports them, and the run stopped. To raise writing quality, move script_writer
-  # to claude-opus-5-5 next.
+  # Haiku 5.5 writes and does the high-volume work; Sonnet 5.5 (half Opus's price) runs every check.
+  # All-Opus cost about $4 before footage. On Haiku the checks failed: the fact guard rejected Uzbek
+  # lines while quoting the Russian source sentence that supports them, and the script audit pushed
+  # rewrites of a sound script. To raise writing quality, move script_writer to Sonnet next.
   models:
     research: claude-haiku-5-5
     script_writer: claude-haiku-5-5
-    fact_guard: claude-opus-5-5
-    script_audit: claude-haiku-5-5
+    fact_guard: claude-sonnet-5-5
+    script_audit: claude-sonnet-5-5
     shot_planner: claude-haiku-5-5
     clip_ranker: claude-haiku-5-5
     footage_logger: claude-haiku-5-5
-    editor_review: claude-haiku-5-5
+    editor_review: claude-sonnet-5-5
     qc: claude-haiku-5-5
-    final_audit: claude-haiku-5-5
+    final_audit: claude-sonnet-5-5
   # Haiku 5.5 at high effort thought for 25-40k tokens per call and hit max_tokens; medium is its default.
   effort:
     research: medium
@@ -97,6 +97,14 @@ llm:
         cache_write_5m: "0.625"
         cache_write_1h: "1.00"
         cache_read: "0.05"
+      batch_multiplier: "0.5"
+    claude-sonnet-5-5:
+      standard:
+        input: "2.00"
+        output: "10.00"
+        cache_write_5m: "2.50"
+        cache_write_1h: "4.00"
+        cache_read: "0.10"
       batch_multiplier: "0.5"
     claude-opus-5-5:
       standard:
