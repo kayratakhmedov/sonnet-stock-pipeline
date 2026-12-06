@@ -423,23 +423,33 @@ def check_facts(context: StageContext, script: Script) -> FactReport:
         # reads as unsupported, and the guard rejects sound lines.
         excerpts = [{"excerpt": fact["excerpt"], "url": fact.get("url", "")}
                     for fact in (_research(context) or {}).get("facts", []) if fact.get("excerpt")]
-        report = _client(context).ask("fact_guard", FACT, {
-            "brief": context.results["brief"], "research_excerpts": excerpts, "fields_by_language": fields,
-        }, FactReport)
+        report = FactReport(claims=[])
         covered = set()
-        for claim in report.claims:
-            statement = fields.get(claim.language, {}).get(claim.location, "")
-            quoted = _plain(claim.claim)
-            canonical = _plain(statement)
-            if (
-                quoted not in canonical
-                or (claim.classification == "not_factual" and quoted != canonical)
-                or (claim.classification == "supported" and not _in_evidence(claim.evidence, evidence))
-                # Specifics always need a source; general statements may stand beside sourced news.
-                or (claim.classification == "general_knowledge" and DIGITS.search(claim.claim))
-            ):
-                claim.classification = "unsupported"
-            covered.add((claim.language, claim.location))
+        pending = fields
+        for _ in range(2):
+            found = _client(context).ask("fact_guard", FACT, {
+                "brief": context.results["brief"], "research_excerpts": excerpts, "fields_by_language": pending,
+            }, FactReport)
+            for claim in found.claims:
+                statement = fields.get(claim.language, {}).get(claim.location, "")
+                quoted = _plain(claim.claim)
+                canonical = _plain(statement)
+                if (
+                    quoted not in canonical
+                    or (claim.classification == "not_factual" and quoted != canonical)
+                    or (claim.classification == "supported" and not _in_evidence(claim.evidence, evidence))
+                    # Specifics always need a source; general statements may stand beside sourced news.
+                    or (claim.classification == "general_knowledge" and DIGITS.search(claim.claim))
+                ):
+                    claim.classification = "unsupported"
+                covered.add((claim.language, claim.location))
+            report.claims.extend(found.claims)
+            # On a long script the guard can leave fields out; ask once more for those alone.
+            pending = {language: left for language, statements in fields.items()
+                       if (left := {location: text for location, text in statements.items()
+                                    if (language, location) not in covered})}
+            if not pending:
+                break
     known_numbers = set(DIGITS.findall(" ".join(evidence)))
     for language, statements in fields.items():
         for location, statement in statements.items():

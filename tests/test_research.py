@@ -108,6 +108,25 @@ def test_fact_guard_accepts_cited_research_and_elided_quotations(tmp_path, monke
     assert not unsupported
 
 
+def test_fields_the_fact_guard_skipped_are_checked_in_a_second_pass(tmp_path, monkeypatch):
+    context = _context(tmp_path)
+    script = _fixture(context)
+    asked = []
+
+    class Guard:
+        def ask(self, role, prompt, payload, schema):
+            fields = payload["fields_by_language"]["ru"]
+            asked.append(set(fields))
+            return FactReport(claims=[
+                Claim(language="ru", location=location, claim=text, classification="not_factual")
+                for location, text in fields.items() if len(asked) > 1 or location != "description"])
+
+    monkeypatch.setattr("pipeline.script_writer._client", lambda _: Guard())
+    report = check_facts(context, script)
+    assert asked[1] == {"description"}
+    assert not [claim for claim in report.claims if claim.classification == "unsupported"]
+
+
 def test_reviewer_quote_slips_get_a_second_review_instead_of_a_rewrite(tmp_path, monkeypatch):
     context = _context(tmp_path)
     script = _fixture(context)
