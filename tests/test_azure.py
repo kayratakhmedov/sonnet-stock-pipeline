@@ -57,7 +57,10 @@ def test_delivery_uses_separate_azure_requests_and_controlled_pause(tmp_path, mo
 
     monkeypatch.setattr(sdk, "SpeechSynthesizer", SpeechSynthesizer)
     output = tmp_path / "azure.wav"
-    assert azure._synthesize("", voice, "+0%", output, phrases=phrases) == []
+    # The fake voice sends no word boundaries: words are timed inside each phrase instead.
+    marks = azure._synthesize("", voice, "+0%", output, phrases=phrases)
+    assert [mark["text"] for mark in marks] == ["Факт.", "Что", "делать?"]
+    assert all(mark["estimated"] for mark in marks)
     clean, styled = requests
     neutral, reassuring = clean.find(".//{*}prosody"), styled.find(".//{*}prosody")
     assert neutral.attrib == {"rate": "+2%", "pitch": "+0%"}
