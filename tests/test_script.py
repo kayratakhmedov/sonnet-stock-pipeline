@@ -87,6 +87,17 @@ def test_rejects_cyrillic_uzbek():
         )
 
 
+def test_long_hook_is_named_and_a_dash_is_not_a_word():
+    scene = {"voiceover": "Final", "on_screen_text": "Final", "visual_intent": "Tatami"}
+    fields = {"language": "uz", "scenes": [scene] * 4, "cta": "Amal", "title": "Sarlavha",
+              "description": "Izoh", "hashtags": []}
+    with pytest.raises(ValidationError, match="«Abe öz yurtida yuko bilan oldinda edi» \\(uz\\): 7 слов"):
+        Version(hook_options=["Videotakror finalni hal qildi", "Abe öz yurtida yuko bilan oldinda edi", "Oltin"],
+                **fields)
+    Version(hook_options=["Ona bo’lgach — Tokio oltini", "Abe yana yutqazdi — videotakror hal qildi", "Oltin"],
+            **fields)
+
+
 def test_document_graphic_requires_a_source_and_verbatim_evidence(tmp_path):
     settings = load_settings(ROOT)
     store = RunStore(tmp_path)

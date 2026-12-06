@@ -84,8 +84,11 @@ class Version(Payload):
 
     @model_validator(mode="after")
     def short_hooks(self) -> Self:
-        if any(len(hook.split()) > 6 for hook in self.hook_options):
-            raise ValueError("Хук ограничен шестью словами")
+        for hook in self.hook_options:
+            # A dash between two phrases is punctuation, not a word.
+            words = [token for token in hook.split() if any(char.isalnum() for char in token)]
+            if len(words) > 6:
+                raise ValueError(f"Хук «{hook}» ({self.language}): {len(words)} слов, допустимо не больше шести")
         if len({hook.casefold() for hook in self.hook_options}) != 3:
             raise ValueError("Хуки должны различаться")
         if self.language == "uz":

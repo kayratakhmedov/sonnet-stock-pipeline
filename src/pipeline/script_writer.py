@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .brief_loader import Brief
 from .design_system import LAYOUT
-from .files import EditorialHold, PipelineError, json_digest, read_yaml, write_json
+from .files import EditorialHold, InvalidOutput, PipelineError, json_digest, read_yaml, write_json
 from .llm.client import Claude
 from .llm.schemas import (
     Claim,
@@ -592,12 +592,14 @@ def audit_stage(context: StageContext, directory: Path) -> dict:
         try:
             script, facts = write_checked(context, changes or ["Проверить все критерии рубрики"], script)
         except PipelineError as exc:
-            if not str(exc).startswith("Fact Guard"):
+            unverified = str(exc).startswith("Fact Guard")
+            if not (unverified or isinstance(exc, InvalidOutput)):
                 raise
-            # The current draft already passed the fact check: keep it for the editor rather than
-            # stopping the run over an improvement that could not be verified.
-            LOGGER.warning("Правка по аудиту не прошла проверку фактов, остаётся проверенная версия: %s", exc)
-            issues = [*issues, f"Правка по аудиту не прошла проверку фактов: {exc}"]
+            # The current draft already passed the fact check and the output rules: keep it for the
+            # editor rather than stopping the run over an improvement that could not be made.
+            reason = "не прошла проверку фактов" if unverified else "нарушила правила формата"
+            LOGGER.warning("Правка по аудиту %s, остаётся проверенная версия: %s", reason, exc)
+            issues = [*issues, f"Правка по аудиту {reason}: {exc}"]
             break
     data = {
         "mode": "fixture" if _mock(context) else "claude",

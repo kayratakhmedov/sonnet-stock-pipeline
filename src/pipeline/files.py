@@ -14,6 +14,10 @@ class PipelineError(Exception):
     """A failure that can be shown to the operator without a traceback."""
 
 
+class InvalidOutput(PipelineError):
+    """Claude's reply broke the output rules again after a repair turn."""
+
+
 class EditorialHold(PipelineError):
     """Production is paused at a completed editorial check."""
 

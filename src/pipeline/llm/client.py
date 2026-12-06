@@ -15,7 +15,7 @@ from anthropic import transform_schema
 from pydantic import BaseModel, ValidationError
 
 from ..cost_tracker import CostTracker, TokenUsage
-from ..files import PipelineError, read_json, write_json
+from ..files import InvalidOutput, PipelineError, read_json, write_json
 from ..settings import LLMSettings
 
 LOGGER = logging.getLogger(__name__)
@@ -161,7 +161,7 @@ class Claude:
                     (directory / f"{role}-{fingerprint}.invalid-{repair + 1}.json").write_text(
                         content, encoding="utf-8")
                     if repair:
-                        raise PipelineError(
+                        raise InvalidOutput(
                             f"Claude вернул некорректный JSON для роли {role}: {problems[0]}") from exc
                     params = {**params, "messages": [
                         *params["messages"],
@@ -174,7 +174,7 @@ class Claude:
                     continue
                 write_json(cached, result.model_dump(mode="json"))
                 return result
-        raise PipelineError(f"Claude вернул некорректный JSON для роли {role}")
+        raise InvalidOutput(f"Claude вернул некорректный JSON для роли {role}")
 
     def _complete(self, client: httpx.Client, params: dict, role: str, model: str,
                   fingerprint: str, effort: str | None, directory: Path) -> str:

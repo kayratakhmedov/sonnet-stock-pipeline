@@ -184,8 +184,12 @@ def test_unreadable_source_page_falls_through_to_research(monkeypatch):
         prepare_brief(SimpleNamespace(snapshot=SimpleNamespace(brief=bare)), None)
 
 
-def test_unverifiable_audit_rewrite_keeps_the_checked_script(tmp_path, monkeypatch):
-    from pipeline.files import PipelineError
+@pytest.mark.parametrize(("error", "issue"), [
+    ("Fact Guard остановил сценарий после двух исправлений. ru scene.8", "не прошла проверку фактов"),
+    ("invalid", "нарушила правила формата"),
+])
+def test_failed_audit_rewrite_keeps_the_checked_script(tmp_path, monkeypatch, error, issue):
+    from pipeline.files import InvalidOutput, PipelineError
 
     context = _context(tmp_path)
     script = _fixture(context)
@@ -208,14 +212,16 @@ def test_unverifiable_audit_rewrite_keeps_the_checked_script(tmp_path, monkeypat
             )])
 
     def unverifiable(*_):
-        raise PipelineError("Fact Guard остановил сценарий после двух исправлений. ru scene.8")
+        if error == "invalid":
+            raise InvalidOutput("Claude вернул некорректный JSON для роли script_writer: хук длиннее шести слов")
+        raise PipelineError(error)
 
     monkeypatch.setattr("pipeline.script_writer._client", lambda _: Reviewer())
     monkeypatch.setattr("pipeline.script_writer.write_checked", unverifiable)
     result = audit_stage(context, context.run_dir)
     assert result["audit"]["status"] == "needs_human"
     assert result["script"] == script.model_dump(mode="json")
-    assert any("не прошла проверку фактов" in issue for issue in result["audit"]["issues"])
+    assert any(issue in entry for entry in result["audit"]["issues"])
 
 
 def test_fact_corrections_reach_the_writer_apart_from_review_notes(tmp_path, monkeypatch):
