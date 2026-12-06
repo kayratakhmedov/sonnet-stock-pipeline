@@ -42,19 +42,19 @@ storage:
   home: null
 
 llm:
-  # Writing, research and editorial judgement decide the quality of the video, so they run on
-  # the strongest model. Haiku stays priced below for cheap experiments via --config overrides.
+  # Every role runs on Haiku 5.5 to keep a video in cents (Opus 5.5 cost about $4 before footage).
+  # To raise writing quality, put claude-opus-5-5 back on script_writer first: it is priced below.
   models:
-    research: claude-opus-5-5
-    script_writer: claude-opus-5-5
-    fact_guard: claude-opus-5-5
-    script_audit: claude-opus-5-5
-    shot_planner: claude-opus-5-5
-    clip_ranker: claude-opus-5-5
-    footage_logger: claude-opus-5-5
-    editor_review: claude-opus-5-5
-    qc: claude-opus-5-5
-    final_audit: claude-opus-5-5
+    research: claude-haiku-5-5
+    script_writer: claude-haiku-5-5
+    fact_guard: claude-haiku-5-5
+    script_audit: claude-haiku-5-5
+    shot_planner: claude-haiku-5-5
+    clip_ranker: claude-haiku-5-5
+    footage_logger: claude-haiku-5-5
+    editor_review: claude-haiku-5-5
+    qc: claude-haiku-5-5
+    final_audit: claude-haiku-5-5
   effort:
     research: high
     script_writer: high

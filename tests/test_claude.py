@@ -65,8 +65,8 @@ def test_claude_request_path_usage_and_cache(tmp_path, monkeypatch):
     assert client.ask("script_writer", "Write", {"subject": "demo"}, Answer).title == "Example"
     assert client.ask("script_writer", "Write", {"subject": "demo"}, Answer).title == "Example"
     assert paths == ["/v1/messages"]
-    # Opus 5.5: 100 input tokens at $4/M and 20 output tokens at $20/M.
-    assert cost.report().total_usd == Decimal("0.0008")
+    # Haiku 5.5: 100 input tokens at $0.10/M and 20 output tokens at $0.50/M.
+    assert cost.report().total_usd == Decimal("0.00002")
 
 
 def test_truncated_structured_output_is_retried_without_caching(tmp_path, monkeypatch):
@@ -137,7 +137,7 @@ def test_research_resumes_paused_turns_and_keeps_verbatim_citations(tmp_path, mo
     assert client.research("research", "Research", {"task": "bridge"}) == result
     assert len(bodies) == 2
     # Two responses: tokens plus four searches at $10 per 1000.
-    assert cost.report().total_usd == Decimal(2) * (Decimal("0.004") + Decimal("0.002") + Decimal("0.02"))
+    assert cost.report().total_usd == Decimal(2) * (Decimal("0.0001") + Decimal("0.00005") + Decimal("0.02"))
 
 
 def test_overloaded_stream_is_retried(tmp_path, monkeypatch):

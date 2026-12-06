@@ -10,7 +10,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .brief_loader import Brief, load_brief
-from .files import PipelineError, read_json
+from .files import PipelineError, read_json, write_json
 from .packager import package_status
 from .run_store import RunSnapshot, RunStore
 from .runner import execute
@@ -55,6 +55,14 @@ def resume_run(args: argparse.Namespace, store: RunStore, requested: Settings) -
     saved = store.load(args.resume)
     if args.lang and saved.brief.languages != [args.lang]:
         raise PipelineError("Для другого языка создайте новый запуск")
+    # Claude models, effort and token limits may change between attempts (to cut cost or after a
+    # model is retired): finished stages keep their results, the remaining ones use the new choice.
+    llm = requested.pipeline.llm
+    if llm.provider == saved.settings.pipeline.llm.provider and llm != saved.settings.pipeline.llm:
+        pipeline = saved.settings.pipeline.model_copy(update={"llm": llm})
+        saved = saved.model_copy(update={"settings": saved.settings.model_copy(update={"pipeline": pipeline})})
+        write_json(store.directory(saved.run_id) / "run.json", saved.model_dump(mode="json"))
+        LOGGER.info("Оставшиеся этапы используют модели Claude из текущей конфигурации")
     if args.config and requested.pipeline != saved.settings.pipeline:
         raise PipelineError("Для другой конфигурации создайте новый запуск")
     if args.style and requested.style != saved.settings.style:
