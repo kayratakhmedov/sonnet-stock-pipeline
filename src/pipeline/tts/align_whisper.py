@@ -15,10 +15,20 @@ def audio_samples(path: Path):
     return np.frombuffer(pcm, dtype="<f4")
 
 
-def word_boundaries(path: Path, model: str, language: str) -> list[dict]:
+def load_model(model: str):
     from faster_whisper import WhisperModel
+    from huggingface_hub.errors import LocalEntryNotFoundError
 
-    whisper = WhisperModel(model, device="cpu", compute_type="int8", cpu_threads=3, local_files_only=True)
+    options = {"device": "cpu", "compute_type": "int8", "cpu_threads": 3}
+    try:
+        return WhisperModel(model, local_files_only=True, **options)
+    except LocalEntryNotFoundError:
+        # A fresh CI container has no model cache yet: fetch it once into HF_HOME.
+        return WhisperModel(model, local_files_only=False, **options)
+
+
+def word_boundaries(path: Path, model: str, language: str) -> list[dict]:
+    whisper = load_model(model)
     segments, _ = whisper.transcribe(audio_samples(path), language=language, word_timestamps=True)
     return [{"text": word.word.strip(), "start": word.start, "end": word.end}
             for segment in segments for word in (segment.words or [])]

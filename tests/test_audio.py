@@ -47,3 +47,26 @@ def test_editorial_mix_uses_aligned_end_and_keeps_natural_speed_for_shorter_read
     assert timing["duration"] == 34.8
     assert timing["end_card"] == 1.3
     assert mix_timing(voice, 42, None, automatic=True)["duration"] == 42
+
+
+def test_whisper_model_is_fetched_when_the_cache_is_empty(monkeypatch):
+    import sys
+    from types import ModuleType
+
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    from pipeline.tts import align_whisper
+
+    calls = []
+
+    def model(name, *, local_files_only, **options):
+        calls.append(local_files_only)
+        if local_files_only:
+            raise LocalEntryNotFoundError("not cached")
+        return name
+
+    module = ModuleType("faster_whisper")
+    module.WhisperModel = model
+    monkeypatch.setitem(sys.modules, "faster_whisper", module)
+    assert align_whisper.load_model("base") == "base"
+    assert calls == [True, False]
