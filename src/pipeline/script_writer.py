@@ -133,7 +133,8 @@ needed.
 </layout>"""
 FACT = """You are the fact desk of a news-video team. Check every factual claim in the script
 fields, in both languages independently. Evidence is the brief facts, the source text and the
-research excerpts. The task line itself is not evidence for specifics.
+research_excerpts. The task line itself is not evidence for specifics. Evidence in one language
+supports a faithful translation in the other: quote it in its own language.
 
 For each key in fields_by_language (use the key as location), cover the whole field:
 - supported: the claim is backed by the evidence. Put an exact, contiguous quotation from the
@@ -418,8 +419,12 @@ def check_facts(context: StageContext, script: Script) -> FactReport:
     if _mock(context):
         report = FactReport(claims=[])
     else:
+        # The cited research passages are evidence too: without them every fact the research found
+        # reads as unsupported, and the guard rejects sound lines.
+        excerpts = [{"excerpt": fact["excerpt"], "url": fact.get("url", "")}
+                    for fact in (_research(context) or {}).get("facts", []) if fact.get("excerpt")]
         report = _client(context).ask("fact_guard", FACT, {
-            "brief": context.results["brief"], "fields_by_language": fields,
+            "brief": context.results["brief"], "research_excerpts": excerpts, "fields_by_language": fields,
         }, FactReport)
         covered = set()
         for claim in report.claims:

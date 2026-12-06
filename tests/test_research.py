@@ -90,6 +90,7 @@ def test_fact_guard_accepts_cited_research_and_elided_quotations(tmp_path, monke
 
     class Guard:
         def ask(self, role, prompt, payload, schema):
+            assert payload["research_excerpts"] == [{"excerpt": EXCERPT, "url": "https://gov.uz/news/1"}]
             claims = []
             for location, text in payload["fields_by_language"]["ru"].items():
                 if location == "scene.2.voiceover":
