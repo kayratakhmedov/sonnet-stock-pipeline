@@ -1,0 +1,14 @@
+{
+  "mode": "desk",
+  "status": "needs_human",
+  "history": [],
+  "selected": {
+    "uz": 0,
+    "ru": 0
+  },
+  "issues": [
+    "Сценарий написан и сверен с фактами редакцией вручную: автоматический аудит Claude не запускался."
+  ],
+  "model": null,
+  "script_digest": "98db279aff18e1195968cd943b82ce7b1ab48da48c7efd9a038348c291743738"
+}

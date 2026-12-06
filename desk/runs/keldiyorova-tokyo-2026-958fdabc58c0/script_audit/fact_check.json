@@ -1,0 +1,187 @@
+{
+  "mode": "desk",
+  "claims": [
+    {
+      "language": "uz",
+      "claim": "Uta Abe — jahon reytingi yetakçisi. Katta şlem finali esa uning öz yurtida, Tokioda.",
+      "classification": "supported",
+      "location": "scenes[1].voiceover",
+      "evidence": "Перед началом турнира Ута Абэ занимала первое место в мировом рейтинге в весовой категории до 52 кг, Диёра Келдиёрова — 63-е. The final was held at the Tokyo Metropolitan Gymnasium in Tokyo."
+    },
+    {
+      "language": "uz",
+      "claim": "Raqibi — Diyora Keldiyorova, reytingda atigi oltmiş uçinçi.",
+      "classification": "supported",
+      "location": "scenes[2].voiceover",
+      "evidence": "Перед началом турнира Ута Абэ занимала первое место в мировом рейтинге в весовой категории до 52 кг, Диёра Келдиёрова — 63-е."
+    },
+    {
+      "language": "uz",
+      "claim": "Abe yuko oldi. Biroq hakamlar bu lavhani videotakrorda qayta körib çiqdi.",
+      "classification": "supported",
+      "location": "scenes[3].voiceover",
+      "evidence": "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой."
+    },
+    {
+      "language": "uz",
+      "claim": "Yuko bekor qilindi: Abening oğriqli usuli taqiqlangan deb topildi.",
+      "classification": "supported",
+      "location": "scenes[4].voiceover",
+      "evidence": "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой. The official results list Keldiyorova as the winner by direct hansoku-make and identify the violation as an illegal joint lock."
+    },
+    {
+      "language": "uz",
+      "claim": "Abega hansoku-make, ya’ni diskvalifikatsiya. Oltin Keldiyorovaga nasib etdi.",
+      "classification": "supported",
+      "location": "scenes[5].voiceover",
+      "evidence": "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой."
+    },
+    {
+      "language": "uz",
+      "claim": "Ular avval ham uçrashgan: Tokiodagi jahon çempionatida Abe, Parij Olimpiadasida esa Keldiyorova ğolib çiqqan.",
+      "classification": "supported",
+      "location": "scenes[6].voiceover",
+      "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon."
+    },
+    {
+      "language": "uz",
+      "claim": "Abe va Keldiyorova Tokio-2026 gaça /  /  / 2019, Tokio: Abe ğolib / 2024, Parij: Keldiyorova, ippon",
+      "classification": "supported",
+      "location": "scenes[6].accent",
+      "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon."
+    },
+    {
+      "language": "uz",
+      "claim": "Keyin ikki yildan ortiq tanaffus: qizi tuğildi. Oktyabrda qaytdi va Aktaudagi turnirda ğolib böldi.",
+      "classification": "supported",
+      "location": "scenes[7].voiceover",
+      "evidence": "После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. 17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026"
+    },
+    {
+      "language": "uz",
+      "claim": "Parijdan keyingi tanaffus / 2+ yil / Qizi tuğildi. 2026-yil oktyabr: Aktauda oltin",
+      "classification": "supported",
+      "location": "scenes[7].accent",
+      "evidence": "После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. 17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026"
+    },
+    {
+      "language": "uz",
+      "claim": "Abe Parijdan beri ilk bor yutqazdi — va yana Keldiyorovaga.",
+      "classification": "supported",
+      "location": "scenes[8].voiceover",
+      "evidence": "По данным Archysport, запрещённым признан болевой приём на локоть в партере примерно на второй минуте схватки; это первое поражение Абэ после Олимпиады-2024. Keldiyorova beat Abe with a tani otoshi throw for ippon."
+    },
+    {
+      "language": "uz",
+      "claim": "Keldiyorova yana Abeni yengdi: Tokio Katta şlemi oltini",
+      "classification": "supported",
+      "location": "title",
+      "evidence": "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой. По данным Archysport, запрещённым признан болевой приём на локоть в партере примерно на второй минуте схватки; это первое поражение Абэ после Олимпиады-2024."
+    },
+    {
+      "language": "uz",
+      "claim": "2026-yil 5-dekabrda Diyora Keldiyorova Tokiodagi Katta şlem turnirida 52 kg vazn toifasi finalida ğolib böldi. Turnir oldidan Uta Abe jahon reytingida birinçi, Keldiyorova esa 63-örinda edi. Videotakrordan söng Abening yukosi bekor qilindi, hakamlar hay’ati uning partyerdagi oğriqli usulini taqiqlangan deb topdi va Abega hansoku-make berildi. Archysport ma’lumotiga köra, bu Abening Parij-2024 Olimpiadasidan keyingi birinçi mağlubiyati; Parijda uni Keldiyorova ippon bilan yenggan edi. Keldiyorova ikki yildan ortiq tanaffusdan söng, 2026-yil oktyabrda tatamiga qaytdi va Aktaudagi Asian Open turnirida ğolib böldi. Bu tanaffus davrida uning qizi tuğildi.",
+      "classification": "supported",
+      "location": "description",
+      "evidence": "5 декабря 2026 года, Большой шлем IJF в Токио, весовая категория до 52 кг, финал: Диёра Келдиёрова (Узбекистан) против Уты Абэ (Япония). Перед началом турнира Ута Абэ занимала первое место в мировом рейтинге в весовой категории до 52 кг, Диёра Келдиёрова — 63-е. По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой. По данным Archysport, запрещённым признан болевой приём на локоть в партере примерно на второй минуте схватки; это первое поражение Абэ после Олимпиады-2024. Keldiyorova beat Abe with a tani otoshi throw for ippon. Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. 17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026"
+    },
+    {
+      "language": "uz",
+      "claim": "Rasmiy natija: IJF, ijf.org/news/52-kg-diyora-keldiyorova-takes-gold",
+      "classification": "not_factual",
+      "location": "cta",
+      "evidence": ""
+    },
+    {
+      "language": "ru",
+      "claim": "Ута Абэ — первая в мировом рейтинге. Финал Большого шлема — у неё дома, в Токио.",
+      "classification": "supported",
+      "location": "scenes[1].voiceover",
+      "evidence": "Перед началом турнира Ута Абэ занимала первое место в мировом рейтинге в весовой категории до 52 кг, Диёра Келдиёрова — 63-е. The final was held at the Tokyo Metropolitan Gymnasium in Tokyo."
+    },
+    {
+      "language": "ru",
+      "claim": "Против неё — Диёра Келдиёрова, шестьдесят третья.",
+      "classification": "supported",
+      "location": "scenes[2].voiceover",
+      "evidence": "Перед началом турнира Ута Абэ занимала первое место в мировом рейтинге в весовой категории до 52 кг, Диёра Келдиёрова — 63-е."
+    },
+    {
+      "language": "ru",
+      "claim": "Абэ получает юко. Но судьи пересматривают эпизод на видео.",
+      "classification": "supported",
+      "location": "scenes[3].voiceover",
+      "evidence": "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой."
+    },
+    {
+      "language": "ru",
+      "claim": "Юко отменяют, а болевой приём Абэ признают запрещённым.",
+      "classification": "supported",
+      "location": "scenes[4].voiceover",
+      "evidence": "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой. The official results list Keldiyorova as the winner by direct hansoku-make and identify the violation as an illegal joint lock."
+    },
+    {
+      "language": "ru",
+      "claim": "Ей — хансоку-маке, дисквалификация. Золото — у Келдиёровой.",
+      "classification": "supported",
+      "location": "scenes[5].voiceover",
+      "evidence": "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой."
+    },
+    {
+      "language": "ru",
+      "claim": "Они встречались и раньше: в Токио на чемпионате мира победила Абэ, в Париже на Олимпиаде — Келдиёрова.",
+      "classification": "supported",
+      "location": "scenes[6].voiceover",
+      "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon."
+    },
+    {
+      "language": "ru",
+      "claim": "Абэ и Келдиёрова до Токио-2026 /  /  / 2019, Токио: победила Абэ / 2024, Париж: Келдиёрова, иппон",
+      "classification": "supported",
+      "location": "scenes[6].accent",
+      "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon."
+    },
+    {
+      "language": "ru",
+      "claim": "Потом — больше двух лет без татами: у Диёры родилась дочь. В октябре — возвращение и победа в Актау.",
+      "classification": "supported",
+      "location": "scenes[7].voiceover",
+      "evidence": "После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. 17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026"
+    },
+    {
+      "language": "ru",
+      "claim": "Пауза после Парижа / 2+ года / Рождение дочери. Октябрь 2026: золото в Актау",
+      "classification": "supported",
+      "location": "scenes[7].accent",
+      "evidence": "После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. 17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026"
+    },
+    {
+      "language": "ru",
+      "claim": "Для Абэ это первое поражение после Парижа. И снова — от Келдиёровой.",
+      "classification": "supported",
+      "location": "scenes[8].voiceover",
+      "evidence": "По данным Archysport, запрещённым признан болевой приём на локоть в партере примерно на второй минуте схватки; это первое поражение Абэ после Олимпиады-2024. Keldiyorova beat Abe with a tani otoshi throw for ippon."
+    },
+    {
+      "language": "ru",
+      "claim": "Келдиёрова снова обыграла Абэ: золото Большого шлема в Токио",
+      "classification": "supported",
+      "location": "title",
+      "evidence": "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой. По данным Archysport, запрещённым признан болевой приём на локоть в партере примерно на второй минуте схватки; это первое поражение Абэ после Олимпиады-2024."
+    },
+    {
+      "language": "ru",
+      "claim": "5 декабря 2026 года Диёра Келдиёрова выиграла финал Большого шлема в Токио в категории до 52 кг. Перед турниром Ута Абэ была первой в мировом рейтинге, Келдиёрова — 63-й. После видеоповтора юко Абэ отменили, судейская комиссия признала её болевой приём в партере запрещённым, Абэ получила хансоку-маке. По данным Archysport, это первое поражение Абэ после Олимпиады-2024, где её на иппон бросила Келдиёрова. Келдиёрова вернулась на татами в октябре 2026 года после перерыва более двух лет, за который у неё родилась дочь, и выиграла Asian Open в Актау.",
+      "classification": "supported",
+      "location": "description",
+      "evidence": "5 декабря 2026 года, Большой шлем IJF в Токио, весовая категория до 52 кг, финал: Диёра Келдиёрова (Узбекистан) против Уты Абэ (Япония). Перед началом турнира Ута Абэ занимала первое место в мировом рейтинге в весовой категории до 52 кг, Диёра Келдиёрова — 63-е. По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой. По данным Archysport, запрещённым признан болевой приём на локоть в партере примерно на второй минуте схватки; это первое поражение Абэ после Олимпиады-2024. Keldiyorova beat Abe with a tani otoshi throw for ippon. Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. 17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026"
+    },
+    {
+      "language": "ru",
+      "claim": "Официальный результат: IJF, ijf.org/news/52-kg-diyora-keldiyorova-takes-gold",
+      "classification": "not_factual",
+      "location": "cta",
+      "evidence": ""
+    }
+  ]
+}

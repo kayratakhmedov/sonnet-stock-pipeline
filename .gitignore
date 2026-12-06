@@ -8,6 +8,7 @@ __pycache__/
 .ruff_cache/
 node_modules/
 runs/
+!desk/runs/
 cache/
 output/
 vendor_reference/

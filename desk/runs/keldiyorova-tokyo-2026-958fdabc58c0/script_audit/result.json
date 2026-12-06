@@ -1,0 +1,716 @@
+{
+  "script": {
+    "category": "social",
+    "category_reason": "Verified sports result told as a short news story for a phone audience.",
+    "duration_sec": 45,
+    "duration_reason": "45 seconds, as the brief asks: eight scenes, each one shot or one card, with the voice inside the measured budget of both voices.",
+    "versions": [
+      {
+        "language": "uz",
+        "hook_options": [
+          "1-raqam 63-raqamga qarşi",
+          "Tokio finalini videotakror hal qildi",
+          "Abe yana Keldiyorovaga yutqazdi"
+        ],
+        "scenes": [
+          {
+            "voiceover": "Uta Abe — jahon reytingi yetakçisi. Katta şlem finali esa uning öz yurtida, Tokioda.",
+            "on_screen_text": "Abe — jahonda 1-raqam",
+            "visual_intent": "Tokyo Grand Slam 2026 final, women's -52 kg, JudoTV broadcast: close-up of Uta Abe (white judogi), then both finalists on the mat at the Tokyo Metropolitan Gymnasium with the referee between them",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Abe — reyting yetakçisi, öz uyida",
+            "role": "opening",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Raqibi — Diyora Keldiyorova, reytingda atigi oltmiş uçinçi.",
+            "on_screen_text": "Keldiyorova — 63-örin",
+            "visual_intent": "Diyora Keldiyorova (blue judogi) walking onto the mat for the Tokyo Grand Slam 2026 final, then a close-up of her face, JudoTV broadcast",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Keldiyorova atigi 63-örinda",
+            "role": "point",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Abe yuko oldi. Biroq hakamlar bu lavhani videotakrorda qayta körib çiqdi.",
+            "on_screen_text": "Videotakror",
+            "visual_intent": "JudoTV 'LIVE REFEREE FEED' replay of the ground exchange between Abe and Keldiyorova in the Tokyo Grand Slam 2026 final",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Abening yukosi videoda tekşirildi",
+            "role": "point",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Yuko bekor qilindi: Abening oğriqli usuli taqiqlangan deb topildi.",
+            "on_screen_text": "Yuko bekor qilindi",
+            "visual_intent": "End of the referee replay of the ground exchange, then both finalists standing on the Tokyo mat waiting for the ruling, JudoTV broadcast",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Oğriqli usul taqiqlangan",
+            "role": "point",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Abega hansoku-make, ya’ni diskvalifikatsiya. Oltin Keldiyorovaga nasib etdi.",
+            "on_screen_text": "Hansoku-make",
+            "visual_intent": "The referee between Abe and Keldiyorova as the hansoku-make is given, then Keldiyorova with the JudoTV 'GOLD WINNER' caption",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Abe diskvalifikatsiya, oltin Keldiyorovada",
+            "role": "point",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Ular avval ham uçrashgan: Tokiodagi jahon çempionatida Abe, Parij Olimpiadasida esa Keldiyorova ğolib çiqqan.",
+            "on_screen_text": "Tokio-2019, Parij-2024",
+            "visual_intent": "Graphic comparing the two earlier bouts: Tokyo 2019 world championships, Abe won; Paris 2024 Olympics, Keldiyorova won by ippon",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "2019 — Abe, 2024 — Keldiyorova",
+            "role": "example",
+            "visual_mode": "graphics",
+            "illustration": null,
+            "accent": {
+              "kind": "compare",
+              "heading": "Abe va Keldiyorova Tokio-2026 gaça",
+              "value": "",
+              "detail": "",
+              "rows": [
+                "2019, Tokio: Abe ğolib",
+                "2024, Parij: Keldiyorova, ippon"
+              ],
+              "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon (Paris 2024)."
+            }
+          },
+          {
+            "voiceover": "Keyin ikki yildan ortiq tanaffus: qizi tuğildi. Oktyabrda qaytdi va Aktaudagi turnirda ğolib böldi.",
+            "on_screen_text": "Ikki yildan ortiq tanaffus",
+            "visual_intent": "Graphic: a break of more than two years after Paris 2024 (birth of her daughter), return in October 2026 with gold at the Aktau Asian Open",
+            "mood": "news",
+            "delivery": "reflective",
+            "chapter": null,
+            "takeaway": "Tanaffus, qizi, Aktauda ğalaba",
+            "role": "point",
+            "visual_mode": "graphics",
+            "illustration": null,
+            "accent": {
+              "kind": "stat",
+              "heading": "Parijdan keyingi tanaffus",
+              "value": "2+ yil",
+              "detail": "Qizi tuğildi. 2026-yil oktyabr: Aktauda oltin",
+              "rows": [],
+              "evidence": "Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва."
+            }
+          },
+          {
+            "voiceover": "Abe Parijdan beri ilk bor yutqazdi — va yana Keldiyorovaga.",
+            "on_screen_text": "Yana Keldiyorova",
+            "visual_intent": "Close-up of Diyora Keldiyorova on the Tokyo mat after the final, JudoTV broadcast",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Abeni yana Keldiyorova yengdi",
+            "role": "closing",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          }
+        ],
+        "cta": "Rasmiy natija: IJF, ijf.org/news/52-kg-diyora-keldiyorova-takes-gold",
+        "title": "Keldiyorova yana Abeni yengdi: Tokio Katta şlemi oltini",
+        "description": "2026-yil 5-dekabrda Diyora Keldiyorova Tokiodagi Katta şlem turnirida 52 kg vazn toifasi finalida ğolib böldi. Turnir oldidan Uta Abe jahon reytingida birinçi, Keldiyorova esa 63-örinda edi. Videotakrordan söng Abening yukosi bekor qilindi, hakamlar hay’ati uning partyerdagi oğriqli usulini taqiqlangan deb topdi va Abega hansoku-make berildi. Archysport ma’lumotiga köra, bu Abening Parij-2024 Olimpiadasidan keyingi birinçi mağlubiyati; Parijda uni Keldiyorova ippon bilan yenggan edi. Keldiyorova ikki yildan ortiq tanaffusdan söng, 2026-yil oktyabrda tatamiga qaytdi va Aktaudagi Asian Open turnirida ğolib böldi. Bu tanaffus davrida uning qizi tuğildi.",
+        "hashtags": [
+          "#dzyudo",
+          "#Keldiyorova",
+          "#KattaŞlem",
+          "#Tokio",
+          "#Ozbekiston"
+        ]
+      },
+      {
+        "language": "ru",
+        "hook_options": [
+          "№1 против №63 в Токио",
+          "Видеоповтор решил финал в Токио",
+          "Абэ снова проиграла Келдиёровой"
+        ],
+        "scenes": [
+          {
+            "voiceover": "Ута Абэ — первая в мировом рейтинге. Финал Большого шлема — у неё дома, в Токио.",
+            "on_screen_text": "Абэ — №1 в мире",
+            "visual_intent": "Tokyo Grand Slam 2026 final, women's -52 kg, JudoTV broadcast: close-up of Uta Abe (white judogi), then both finalists on the mat at the Tokyo Metropolitan Gymnasium with the referee between them",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Абэ — первая в мире и дома",
+            "role": "opening",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Против неё — Диёра Келдиёрова, шестьдесят третья.",
+            "on_screen_text": "Келдиёрова — №63",
+            "visual_intent": "Diyora Keldiyorova (blue judogi) walking onto the mat for the Tokyo Grand Slam 2026 final, then a close-up of her face, JudoTV broadcast",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Келдиёрова — только 63-я",
+            "role": "point",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Абэ получает юко. Но судьи пересматривают эпизод на видео.",
+            "on_screen_text": "Видеоповтор",
+            "visual_intent": "JudoTV 'LIVE REFEREE FEED' replay of the ground exchange between Abe and Keldiyorova in the Tokyo Grand Slam 2026 final",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Юко Абэ проверяют на видео",
+            "role": "point",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Юко отменяют, а болевой приём Абэ признают запрещённым.",
+            "on_screen_text": "Юко отменено",
+            "visual_intent": "End of the referee replay of the ground exchange, then both finalists standing on the Tokyo mat waiting for the ruling, JudoTV broadcast",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Болевой признан запрещённым",
+            "role": "point",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Ей — хансоку-маке, дисквалификация. Золото — у Келдиёровой.",
+            "on_screen_text": "Хансоку-маке",
+            "visual_intent": "The referee between Abe and Keldiyorova as the hansoku-make is given, then Keldiyorova with the JudoTV 'GOLD WINNER' caption",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Абэ дисквалифицирована, золото у Келдиёровой",
+            "role": "point",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          },
+          {
+            "voiceover": "Они встречались и раньше: в Токио на чемпионате мира победила Абэ, в Париже на Олимпиаде — Келдиёрова.",
+            "on_screen_text": "Токио-2019, Париж-2024",
+            "visual_intent": "Graphic comparing the two earlier bouts: Tokyo 2019 world championships, Abe won; Paris 2024 Olympics, Keldiyorova won by ippon",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "2019 — Абэ, 2024 — Келдиёрова",
+            "role": "example",
+            "visual_mode": "graphics",
+            "illustration": null,
+            "accent": {
+              "kind": "compare",
+              "heading": "Абэ и Келдиёрова до Токио-2026",
+              "value": "",
+              "detail": "",
+              "rows": [
+                "2019, Токио: победила Абэ",
+                "2024, Париж: Келдиёрова, иппон"
+              ],
+              "evidence": "26 августа 2019 года, Токио — Абэ победила Келдиёрову в третьем круге чемпионата мира. Keldiyorova beat Abe with a tani otoshi throw for ippon (Paris 2024)."
+            }
+          },
+          {
+            "voiceover": "Потом — больше двух лет без татами: у Диёры родилась дочь. В октябре — возвращение и победа в Актау.",
+            "on_screen_text": "Больше двух лет паузы",
+            "visual_intent": "Graphic: a break of more than two years after Paris 2024 (birth of her daughter), return in October 2026 with gold at the Aktau Asian Open",
+            "mood": "news",
+            "delivery": "reflective",
+            "chapter": null,
+            "takeaway": "Пауза, дочь, победа в Актау",
+            "role": "point",
+            "visual_mode": "graphics",
+            "illustration": null,
+            "accent": {
+              "kind": "stat",
+              "heading": "Пауза после Парижа",
+              "value": "2+ года",
+              "detail": "Рождение дочери. Октябрь 2026: золото в Актау",
+              "rows": [],
+              "evidence": "Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва."
+            }
+          },
+          {
+            "voiceover": "Для Абэ это первое поражение после Парижа. И снова — от Келдиёровой.",
+            "on_screen_text": "Снова Келдиёрова",
+            "visual_intent": "Close-up of Diyora Keldiyorova on the Tokyo mat after the final, JudoTV broadcast",
+            "mood": "news",
+            "delivery": "informative",
+            "chapter": null,
+            "takeaway": "Первое поражение Абэ после Парижа — снова от Келдиёровой",
+            "role": "closing",
+            "visual_mode": "footage",
+            "illustration": null,
+            "accent": null
+          }
+        ],
+        "cta": "Официальный результат: IJF, ijf.org/news/52-kg-diyora-keldiyorova-takes-gold",
+        "title": "Келдиёрова снова обыграла Абэ: золото Большого шлема в Токио",
+        "description": "5 декабря 2026 года Диёра Келдиёрова выиграла финал Большого шлема в Токио в категории до 52 кг. Перед турниром Ута Абэ была первой в мировом рейтинге, Келдиёрова — 63-й. После видеоповтора юко Абэ отменили, судейская комиссия признала её болевой приём в партере запрещённым, Абэ получила хансоку-маке. По данным Archysport, это первое поражение Абэ после Олимпиады-2024, где её на иппон бросила Келдиёрова. Келдиёрова вернулась на татами в октябре 2026 года после перерыва более двух лет, за который у неё родилась дочь, и выиграла Asian Open в Актау.",
+        "hashtags": [
+          "#дзюдо",
+          "#Келдиёрова",
+          "#БольшойШлем",
+          "#Токио",
+          "#Узбекистан"
+        ]
+      }
+    ]
+  },
+  "audit": {
+    "mode": "desk",
+    "status": "needs_human",
+    "history": [],
+    "selected": {
+      "uz": 0,
+      "ru": 0
+    },
+    "issues": [
+      "Сценарий написан и сверен с фактами редакцией вручную: автоматический аудит Claude не запускался."
+    ],
+    "model": null,
+    "script_digest": "98db279aff18e1195968cd943b82ce7b1ab48da48c7efd9a038348c291743738"
+  },
+  "story_plan": {
+    "angles": [
+      {
+        "opening": "В финале Большого шлера в Токио судьи отменили оценку юко в пользу Уты Абэ после видеоповтора.",
+        "question": "Как судьи пришли к решению, которое изменило исход финала на домашнем татами японки?",
+        "turning_point": "Видеоповтор показывает действие Абэ в партере, и судейская комиссия признаёт его запрещённым.",
+        "payoff": "Абэ получает хансоку-маке, золото достаётся Келдиёровой, а победа приносит 1000 очков мирового рейтинга IJF.",
+        "evidence": [
+          "По сообщению IJF, оценку юко в пользу Абэ отменили после видеоповтора; судейская комиссия признала её действие в партере запрещённым, и Абэ получила хансоку-маке (дисквалификацию). Золото досталось Келдиёровой."
+        ]
+      },
+      {
+        "opening": "В Париже-2024 Келдиёрова бросила действующую олимпийскую чемпионку Уту Абэ на иппон.",
+        "question": "Почему встреча с Абэ в Токио стала для Келдиёровой продолжением соперничества, начатого в Париже?",
+        "turning_point": "Через два года после Парижа они снова встречаются в финале, теперь уже в Токио и на домашнем татами Абэ.",
+        "payoff": "Келдиёрова выигрывает финал и в Токио, а её победа в Париже остаётся первым олимпийским золотом Узбекистана в дзюдо.",
+        "evidence": [
+          "На Олимпиаде-2024 в Париже Келдиёрова бросила действующую олимпийскую чемпионку Уту Абэ на иппон и затем выиграла турнир: первое олимпийское золото Узбекистана в дзюдо и первая олимпийская медаль узбекских дзюдоисток. Источник: olympics.com."
+        ]
+      },
+      {
+        "opening": "В октябре 2026 года Келдиёрова вышла на международный татами после перерыва больше двух лет.",
+        "question": "Как спортсменка, ставшая мамой, вернулась на вершину за такой короткий срок?",
+        "turning_point": "Первый турнир после возвращения, Asian Open в Актау, она выигрывает, а в Токио добирается до финала.",
+        "payoff": "Победа в Токио становится возвращением на пьедестал турниров Большого шлема после продолжительного перерыва.",
+        "evidence": [
+          "Келдиёрова вернулась на международный татами в октябре 2026 года после перерыва более двух лет, за это время она стала мамой; первый турнир после возвращения, Asian Open в Актау, она выиграла. Источники: zamin.uz, uzdaily.uz."
+        ]
+      }
+    ],
+    "selected": 0,
+    "reason": "Первый угол лучше всего подходит для новостного ролика: он начинается с момента финала, как просит бриф, и опирается на подтверждённое решение судей по видеоповтору, которое меняет исход. Он даёт сильный вопрос и понятную развязку без обвинений в адрес Абэ, потому что говорится только о решении судейской комиссии. Угол про Париж и угол про возвращение поддерживают сюжет, но не объясняют, как закончился финал в Токио."
+  },
+  "research": {
+    "status": "ok",
+    "summary": "Diyora Keldiyorova won the women's up to 52 kg final of the Tokyo Grand Slam on December 5, 2026, at the Tokyo Metropolitan Gymnasium. The official results list her as the winner by direct hansoku-make, citing an illegal joint lock by Uta Abe.",
+    "angles": [
+      "Official results record a win by hansoku-make for an illegal joint lock, not an ippon",
+      "Japanese press called Abe's defeat unexpected and hoped she would return strongly",
+      "Keldiyorova earned 1000 ranking points and points for the world and Olympic rankings",
+      "The rivalry dates from the 2019 world championship in Tokyo, not from Paris 2024",
+      "Keldiyorova returned to the Grand Slam podium after a long break",
+      "President Mirziyoyev publicly congratulated her and praised her win"
+    ],
+    "facts": [
+      {
+        "statement": "Diyora Keldiyorova won the final of the Grand Slam tournament in the women's up to 52 kg category in Tokyo on December 5, 2026.",
+        "excerpt": "On December 5 in Tokyo, Uzbek judoka, Olympic champion **Diyora Keldiyorova won the final of the Grand Slam series tournament in the up to 52 kg categ...",
+        "url": "https://tafs.uz/en/2026/12/05/diyora-keldiyorova-defeats-uta-abe-again-and-wins-gold-at-the-tokyo-grand-slam"
+      },
+      {
+        "statement": "The final was held at the Tokyo Metropolitan Gymnasium in Tokyo.",
+        "excerpt": "Where: Tokyo Metropolitan Gymnasium, Tokyo.\n\n",
+        "url": "https://web.matrixnews.in/news/3bpfbrjd6ouak/uta-abe-loses-tokyo-grand-slam-final-by-disqualification"
+      },
+      {
+        "statement": "The official results list Keldiyorova as the winner by direct hansoku-make, with the violation identified as an illegal joint lock.",
+        "excerpt": "## What officials saw in the final\nThe official results list Keldiyorova as the winner by direct hansoku-make and identify the violation as an illegal...",
+        "url": "https://asiadaily.org/news/22328/"
+      },
+      {
+        "statement": "Nikkan Sports called the result an unexpected defeat and expressed hope for a strong future comeback by Uta Abe.",
+        "excerpt": "Nikkan Sports назвал этот результат неожиданным поражением и выразил надежду на сильное возвращение Уты Абэ в будущем.",
+        "url": "https://zamin.uz/ru/sport/229039-yaponiya-matbuoti-diyora-keldiyorova-galabasidan-keyin-uta-abega-dalda-berdi.html"
+      },
+      {
+        "statement": "President Shavkat Mirziyoyev praised her victory over Japan's Uta Abe, saying her courage and determination made the people of Uzbekistan proud.",
+        "excerpt": "The head of state praised the athlete’s victory over Japan’s Uta Abe, noting that her courage and determination had made the entire people of Uzbekist...",
+        "url": "https://zamin.uz/en/sport/229007-shavkat-mirziyoyev-congratulates-diyora-keldiyorova-on-tokyo-victory-video.html"
+      },
+      {
+        "statement": "In a video message, Keldiyorova said she had received a warm welcome in Tokyo.",
+        "excerpt": "In a video message, Diyora said she had received a warm welcome in Tokyo and emphasized that she was very happy about it.\n\n",
+        "url": "https://zamin.uz/en/sport/229019-diyora-keldiyorova-thanked-her-fans-after-her-victory-in-tokyo-video.html"
+      },
+      {
+        "statement": "On August 26, 2019, in Tokyo, Abe defeated Keldiyorova in the third round of the world championship.",
+        "excerpt": "- **26 августа 2019 года, Токио** — Абэ победила Келдиёрову в третьем круге чемпионата мира.",
+        "url": "https://www.gazeta.uz/ru/2026/12/05/keldiyorova-abe/"
+      },
+      {
+        "statement": "Keldiyorova said that her earlier meeting with Abe in the 2023 world championship final helped her learn the Japanese athlete's tactics and character.",
+        "excerpt": "В интервью «Газете» Келдиёрова рассказывала, что благодаря предыдущей встрече с Абэ в финале чемпионата мира 2023 года знала тактику и характер японск...",
+        "url": "https://www.gazeta.uz/ru/2026/12/05/keldiyorova-abe/"
+      },
+      {
+        "statement": "Before the tournament, Uta Abe was ranked first in the world in the up to 52 kg category, and Keldiyorova was ranked 63rd.",
+        "excerpt": "Перед началом турнира Ута Абэ занимала первое место в мировом рейтинге в весовой категории до 52 кг, Диёра Келдиёрова — 63-е.\n\n",
+        "url": "https://www.gazeta.uz/ru/2026/12/05/keldiyorova-abe/"
+      },
+      {
+        "statement": "At the Paris Olympics, Keldiyorova beat Abe with a tani otoshi throw for ippon.",
+        "excerpt": "But they missed their chance to go home from the Paris Games with another matching set of medals when Keldiyorova beat Abe with a tani otoshi throw fo...",
+        "url": "https://www.seattletimes.com/sports/olympics/abe-siblings-of-japan-wont-win-double-double-judo-gold-medals-in-paris-after-utas-shocking-loss/"
+      },
+      {
+        "statement": "After the Olympics, Keldiyorova temporarily suspended her career in connection with the birth of her daughter.",
+        "excerpt": "После Олимпиады дзюдоистка временно приостановила карьеру в связи с рождением дочери. ",
+        "url": "https://www.uznews.uz/ru/news/113555"
+      },
+      {
+        "statement": "On October 17, 2026, Keldiyorova won gold at the Aktau Asian Open 2026 judo tournament in Kazakhstan.",
+        "excerpt": "17 октября олимпийская чемпионка Парижа-2024 Диёра Келдиёрова завоевала золотую медаль международного турнира по дзюдо Aktau Asian Open 2026, который ...",
+        "url": "https://www.uznews.uz/ru/news/113555"
+      },
+      {
+        "statement": "At the Aktau Asian Open, Keldiyorova won three bouts, all finished early by ippon.",
+        "excerpt": "На пути к золотой медали Келдиёрова одержала три победы, завершив все свои поединки досрочно — иппоном.\n\n",
+        "url": "https://www.uznews.uz/ru/news/113555"
+      },
+      {
+        "statement": "The Aktau tournament was Keldiyorova's first official competition after more than two years' break.",
+        "excerpt": "Отметим, что турнир в Казахстане стал для спортсменки первым официальным соревнованием после более чем двухлетнего перерыва. ",
+        "url": "https://www.uznews.uz/ru/news/113555"
+      },
+      {
+        "statement": "For her Tokyo victory, Keldiyorova earned 1000 ranking points.",
+        "excerpt": "For her victory in Tokyo, Diyora Keldiyorova earned 1000 ranking points. ",
+        "url": "https://zamin.uz/en/sport/228973-diyora-keldiyorova-defeats-longtime-rival-uta-abe-again-in-tokyo-to-become-champion-video.html"
+      },
+      {
+        "statement": "Keldiyorova also received ranking points for the world and Olympic rankings for the result.",
+        "excerpt": "За результат дзюдоистка также получила рейтинговые очки для мирового и олимпийского рейтингов.",
+        "url": "https://oblakouz.uz/news/2026/12/05/diyora-keldiyorova-zavoevala-zoloto-turnira-bolshogo-shlema-v-tokio"
+      },
+      {
+        "statement": "For Keldiyorova, the Tokyo win was a return to the podium of Grand Slam tournaments after a long break.",
+        "excerpt": "Для Келдиёровой эта победа стала возвращением на пьедестал турниров серии «Большой шлем» после продолжительного перерыва.\n\n",
+        "url": "https://www.uzdaily.uz/ru/keldiiorova-pobedila-utu-abe-i-vyigrala-turnir-v-tokio/"
+      },
+      {
+        "statement": "Keldiyorova compared her rivalry with Abe to the duel of Messi and Ronaldo.",
+        "excerpt": "Сама Келдиёрова сравнила их соперничество с дуэлью Месси и Роналду.\n\n",
+        "url": "https://tcasport.com/ru/news/diera-keldierova-uta-abe-dzyudo-tokio-5-dekabrya-2026-video-boya/"
+      },
+      {
+        "statement": "Mirziyoyev said it was a rare victory that impressed the whole world and greatly enhanced Uzbekistan's reputation.",
+        "excerpt": "It was a rare victory that impressed the whole world. You have greatly enhanced Uzbekistan’s reputation. ",
+        "url": "https://zamin.uz/en/sport/229007-shavkat-mirziyoyev-congratulates-diyora-keldiyorova-on-tokyo-victory-video.html"
+      }
+    ],
+    "freshness": "All reports on the Tokyo final are dated December 5, 2026, one day before the report. Paris 2024 material is more than a year old, and the Aktau tournament (October 17-18, 2026) was about seven weeks earlier. No original NOC or federation material on the final was found.",
+    "videos": [
+      {
+        "url": "https://www.youtube.com/watch?v=HNBpjM1awSI",
+        "title": "",
+        "publisher": "YouTube (channel not confirmed)",
+        "published": "",
+        "shows": "Full bout: final of the Tokyo Grand Slam 2026, women's up to 52 kg, Abe vs Keldiyorova. Verify that it is an official or licensed recording before use.",
+        "scenes": [],
+        "platform": "youtube"
+      },
+      {
+        "url": "https://prosports.kz/news/760458-polnoe-video-finalnoi-shvatki-keldierovoi-i-abe-na-turnire-bolshogo-shlema-v-tokio",
+        "title": "",
+        "publisher": "Prosports.kz",
+        "published": "2026-12-05",
+        "shows": "Page claims to carry the full recording of the final bout; the file itself was not opened.",
+        "scenes": [],
+        "platform": "web"
+      },
+      {
+        "url": "https://www.sports.kz/news/video-diskvalifikatsii-vfinale-abe-keldirova-nagrand-slam-vtokio",
+        "title": "",
+        "publisher": "Sports.kz",
+        "published": "2026-12-05 13:39",
+        "shows": "Video of the decisive episode of the final; the best candidate for a video replay shot, though the clip was not viewed.",
+        "scenes": [],
+        "platform": "web"
+      },
+      {
+        "url": "https://zamin.uz/en/sport/228985-uta-abe-punished-for-using-a-prohibited-technique-against-diyora-keldiyorova-in-the-final-video.html",
+        "title": "",
+        "publisher": "Zamin.uz",
+        "published": "2026-12-05",
+        "shows": "Video related to the penalty against Uta Abe for a prohibited technique in the final.",
+        "scenes": [],
+        "platform": "web"
+      },
+      {
+        "url": "https://zamin.uz/en/sport/229019-diyora-keldiyorova-thanked-her-fans-after-her-victory-in-tokyo-video.html",
+        "title": "",
+        "publisher": "Zamin.uz",
+        "published": "2026-12-05",
+        "shows": "Keldiyorova's video message thanking fans after the Tokyo victory; suitable for a closing line or her voice.",
+        "scenes": [],
+        "platform": "web"
+      },
+      {
+        "url": "https://zamin.uz/ru/sport/229007-shavkat-mirziyoev-diyora-keldiyorovani-tokiodagi-galabasi-bilan-tabrikladi-video.html",
+        "title": "",
+        "publisher": "Zamin.uz",
+        "published": "2026-12-05",
+        "shows": "President Mirziyoyev's congratulatory call to Keldiyorova; check that it is aired with attribution.",
+        "scenes": [],
+        "platform": "web"
+      },
+      {
+        "url": "https://www.youtube.com/watch?v=ARFyW-ZNKE4",
+        "title": "",
+        "publisher": "YouTube (channel not confirmed)",
+        "published": "",
+        "shows": "Appears to be an analytical video, not a recording of the bout; not recommended by the report.",
+        "scenes": [],
+        "platform": "youtube"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Diyora_Keldiyorova",
+        "title": "Diyora Keldiyorova",
+        "page_age": ""
+      },
+      {
+        "url": "https://uza.uz/en/posts/diyora-keldiyorova-defeats-uta-abe-in-tokyo-grand-slam-final_951837",
+        "title": "Diyora Keldiyorova defeats Uta Abe in Tokyo Grand Slam final",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Judo_at_the_2024_Summer_Olympics_%E2%80%93_Women%27s_52_kg",
+        "title": "Judo at the 2024 Summer Olympics %E2%80%93 Women%27s 52 kg",
+        "page_age": ""
+      },
+      {
+        "url": "https://tafs.uz/en/2026/12/05/diyora-keldiyorova-defeats-uta-abe-again-and-wins-gold-at-the-tokyo-grand-slam",
+        "title": "Diyora Keldiyorova once again defeated Uta Abe and took gold at the Tokyo Grand Slam — tafs uz",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/2023_Judo_Grand_Slam_Tokyo",
+        "title": "2023 Judo Grand Slam Tokyo",
+        "page_age": ""
+      },
+      {
+        "url": "https://web.matrixnews.in/news/3bpfbrjd6ouak/uta-abe-loses-tokyo-grand-slam-final-by-disqualification",
+        "title": "Uta Abe loses Tokyo Grand Slam final by disqualification · Matrix News",
+        "page_age": "0 days ago"
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/2017_Judo_Grand_Slam_Tokyo",
+        "title": "2017 Judo Grand Slam Tokyo",
+        "page_age": ""
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/2016_Judo_Grand_Slam_Tokyo",
+        "title": "2016 Judo Grand Slam Tokyo",
+        "page_age": ""
+      },
+      {
+        "url": "https://www.uzdaily.uz/en/keldiyorova-beats-uta-abe-to-win-tokyo-grand-slam-gold/",
+        "title": "Keldiyorova beats Uta Abe to win Tokyo Grand Slam gold — UzDaily.uz",
+        "page_age": "0 days ago"
+      },
+      {
+        "url": "https://www.sports.kz/news/ijf-otreagirovala-napobedu-keldirovoy-vzolotom-revanshe-sabe",
+        "title": "IJF отреагировала на победу Келдиёровой в «золотом» реванше с Абэ - Борьба - Sports.kz",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://zamin.uz/ru/sport/228985-uta-abe-finalda-diyora-keldiyorovaga-taqiqlangan-usul-qollagani-uchun-jazolandi-video.html",
+        "title": "Ута Абэ наказали в финале за применение запрещённого приёма против Диёры Келдиёровой (видео)",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://yuz.uz/ru/news/diyora-keldiyorova-vstretitsya-s-uta-abe-v-finale-turnira-bolshogo-shlema-v-tokio",
+        "title": "Диёра Келдиёрова встретится с Ута Абэ в финале турнира «Большого шлема» в Токио",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://repost.uz/sport/nu-prosto-umnica-kakaya",
+        "title": "Дзюдо: Келдиёрова победила Абэ и завоевала золотую медаль «Большого шлема»",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://repost.uz/sport/vot-eto-revansh",
+        "title": "Келдиёрова и Абэ встретятся в финале «Большого шлема» в Токио",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://anhor.uz/ru/sport/final-bolshogo-shlema-keldiorova-abe",
+        "title": "Финал «Большого шлема» в Токио: Келдиёрова vs Абэ",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://sports.uz/ru/news/view/keldiyorova-i-abe-vstretyatsya-v-finale-bolshogo-shlema-v-tokio",
+        "title": "Келдиёрова и Абэ встретятся в финале «Большого шлема» в Токио!",
+        "page_age": ""
+      },
+      {
+        "url": "https://oblakouz.uz/news/2026/12/05/diyora-keldiyorova-zavoevala-zoloto-turnira-bolshogo-shlema-v-tokio",
+        "title": "Диёра Келдиёрова выиграла золото турнира «Большого шлема» в Токио",
+        "page_age": ""
+      },
+      {
+        "url": "https://www.uzdaily.uz/ru/keldiiorova-pobedila-utu-abe-i-vyigrala-turnir-v-tokio/",
+        "title": "Келдиёрова победила Уту Абэ и выиграла турнир в Токио — UzDaily.uz",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://judotv.com/",
+        "title": "Never miss a throw! - JudoTV",
+        "page_age": "28 days ago"
+      },
+      {
+        "url": "https://zamin.uz/en/sport/228973-diyora-keldiyorova-defeats-longtime-rival-uta-abe-again-in-tokyo-to-become-champion-video.html",
+        "title": "Diyora Keldiyorova defeats longtime rival Uta Abe again in Tokyo to become champion (video)",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://zamin.uz/en/sport/229019-diyora-keldiyorova-thanked-her-fans-after-her-victory-in-tokyo-video.html",
+        "title": "Diyora Keldiyorova thanked her fans after her victory in Tokyo (video)",
+        "page_age": "0 days ago"
+      },
+      {
+        "url": "https://qalampir.uz/en/news/diyera-keldiyerova-uta-ab-eni-yana-maglub-etdi-147573",
+        "title": "Diyora Keldiyorova defeats Uta Abe once again (video)",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://zamin.uz/en/sport/229007-shavkat-mirziyoyev-congratulates-diyora-keldiyorova-on-tokyo-victory-video.html",
+        "title": "Shavkat Mirziyoyev Congratulates Diyora Keldiyorova on Tokyo Victory (Video)",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://zamin.uz/en/sport/228985-uta-abe-punished-for-using-a-prohibited-technique-against-diyora-keldiyorova-in-the-final-video.html",
+        "title": "Uta Abe punished for using a prohibited technique against Diyora Keldiyorova in the final (video)",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://zamin.uz/en/sport/229022-international-judo-federation-issues-official-statement-on-diyora-keldiyorovas-victory.html",
+        "title": "International Judo Federation Issues Official Statement on Diyora Keldiyorova’s Victory",
+        "page_age": "0 days ago"
+      },
+      {
+        "url": "https://zamin.uz/en/sport/229080-japanese-commentators-stunned-by-abes-dirty-move-against-keldiyorova.html",
+        "title": "Japanese commentators stunned by Abe’s “dirty” move against Keldiyorova",
+        "page_age": "0 days ago"
+      },
+      {
+        "url": "https://www.youtube.com/watch?v=HNBpjM1awSI",
+        "title": "🇯🇵 UTA ABE vs DIYORA KELDIYOROVA 🇺🇿",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://tribuna.uz/news/diyora-keldiyorova-oz-yurtida-uta-abeni-maglub-etib-tokiodagi-katta-dubulga-turniri-golibiga-aylandi-1440419/",
+        "title": "Diyora Keldiyorova o‘z yurtida Uta Abeni mag‘lub etib, Tokiodagi «Katta dubulg‘a» turniri g‘olibiga aylandi - Tribuna",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://www.gazeta.uz/oz/2026/12/05/diyora-uta-judo/",
+        "title": "Diyora Keldiyorova “Katta dubulg‘a” turnirida azaliy raqibi Uta Abeni yana yutdi",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://kun.uz/news/2026/12/05/diyora-keldiyorova-uta-abeni-yana-maglub-etdi-63646",
+        "title": "Diyora Keldiyorova Uta Abeni yana mağlub etdi — Kun.uz",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://anhor.uz/uzl/sport/diyora-keldiyorova-tokio-oltin-medal",
+        "title": "Diyora Keldiyorova Uta Abeni yengib, Tokioda chempion bo‘ldi",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://anhor.uz/uzl/sport/diyora-keldiyorova-tokio-finali-uta-abe",
+        "title": "Keldiyorova va Abe Olimpiadadan so‘ng yana tatamida uchrash…",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://zamin.uz/uz/sport/229007-shavkat-mirziyoev-diyora-keldiyorovani-tokiodagi-galabasi-bilan-tabrikladi-video.html",
+        "title": "Shavkat Mirziyoyev Diyora Keldiyorovani Tokiodagi g‘alabasi bilan tabrikladi (video)",
+        "page_age": "1 days ago"
+      },
+      {
+        "url": "https://oblakouz.uz/uz/news/2026/12/05/diyora-keldiyorova-tokioda-katta-dubula-turnirida-oltin-medalni-qlga-",
+        "title": "Diyora Keldiyeva Tokiodagi “Katta dubulǵa” turnirida oltin medalni qŏlga kiritdi",
+        "page_age": ""
+      },
+      {
+        "url": "https://prosport.uz/news/96296/diyora-keldiyorova-uta-abe-ustidan-qozonilgan-galabadan-song-nimalar-dedi-32233",
+        "title": "Diyora Keldiyorova Uta Abe ustidan qozonilgan gʻalabadan soʻng nimalar dedi?",
+        "page_age": "0 days ago"
+      },
+      {
+        "url": "https://www.sports.kz/news/uzbekistan-ofitsialno-otreagiroval-na-vyistuplenie-keldirovoy-v-kazahstane",
+        "title": "Узбекистан официально отреагировал на выступление Кельдиёровой в Казахстане - Борьба - Sports.kz",
+        "page_age": "50 days ago"
+      },
+      {
+        "url": "https://kun.uz/ru/news/2026/10/17/olimpiyskaya-chempionka-diyora-keldiyorova-vozvrashchayetsya-na-tatami-posle-dvuxletnego-pereryva",
+        "title": "Олимпийская чемпионка Диёра Келдиёрова возвращается на татами после двухлетнего перерыва — Kun.uz",
+        "page_age": "50 days ago"
+      },
+      {
+        "url": "https://www.uznews.uz/ru/news/113555",
+        "title": "Возвращение чемпионки: Диёра Келдиёрова завоевала золото в Казахстане - UzNews.uz",
+        "page_age": "25 days ago"
+      },
+      {
+        "url": "https://www.sports.kz/news/keldirova-uznala-pervuyu-sopernitsu-na-turnire-v-kazahstane",
+        "title": "Кельдиёрова узнала первую соперницу на турнире в Казахстане - Борьба - Sports.kz",
+        "page_age": "50 days ago"
+      },
+      {
+        "url": "https://vesti.kz/judo/dira-keldirova-vozvraschaetsya-v-bolshoy-sport-v-kazahstane-388697/",
+        "title": "Диёра Кельдиёрова проведёт первый турнир после паузы в Казахстане",
+        "page_age": "68 days ago"
+      }
+    ]
+  }
+}

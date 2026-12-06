@@ -1,0 +1,82 @@
+{
+  "scenes": [
+    {
+      "queries": [
+        "Uta Abe close-up Tokyo Grand Slam 2026 final",
+        "Abe Keldiyorova final mat Tokyo",
+        "Tokyo Grand Slam 2026 -52 kg final"
+      ],
+      "description": "Close-up of Uta Abe, then both finalists on the Tokyo mat with the referee between them.",
+      "web_query": "Келдиёрова Абэ финал Большой шлем Токио 2026 видео",
+      "event_footage": true
+    },
+    {
+      "queries": [
+        "Diyora Keldiyorova walks onto mat Tokyo 2026",
+        "Keldiyorova close-up Tokyo Grand Slam",
+        "Keldiyorova Abe Tokyo Grand Slam 2026 final"
+      ],
+      "description": "Diyora Keldiyorova walking onto the mat in Tokyo, then a close-up of her face.",
+      "web_query": "Diyora Keldiyorova Tokio Katta şlem final video",
+      "event_footage": true
+    },
+    {
+      "queries": [
+        "live referee feed replay Abe Keldiyorova",
+        "judo video review ground exchange Tokyo 2026",
+        "Keldiyorova Abe Tokyo Grand Slam 2026 final"
+      ],
+      "description": "The JudoTV live referee feed replaying the ground exchange between Abe and Keldiyorova.",
+      "web_query": "Абэ Келдиёрова видеоповтор юко отменили Токио",
+      "event_footage": true
+    },
+    {
+      "queries": [
+        "referee replay ground exchange Abe Keldiyorova",
+        "Abe Keldiyorova waiting for ruling Tokyo",
+        "Keldiyorova Abe Tokyo Grand Slam 2026 final"
+      ],
+      "description": "End of the referee replay, then both finalists standing on the mat waiting for the ruling.",
+      "web_query": "Абэ дисквалификация болевой Келдиёрова Токио видео",
+      "event_footage": true
+    },
+    {
+      "queries": [
+        "referee hansoku-make Abe Tokyo 2026",
+        "Keldiyorova gold winner Tokyo Grand Slam",
+        "Keldiyorova Abe Tokyo Grand Slam 2026 final"
+      ],
+      "description": "The referee between the finalists as hansoku-make is given, then Keldiyorova as the gold winner.",
+      "web_query": "hansoku-make Abe Keldiyorova Tokyo Grand Slam 2026",
+      "event_footage": true
+    },
+    {
+      "queries": [
+        "Abe Keldiyorova 2019 world championships Tokyo",
+        "Keldiyorova tani otoshi Abe Paris 2024"
+      ],
+      "description": "Graphic card: 2019 Tokyo, Abe won; 2024 Paris, Keldiyorova won by ippon.",
+      "web_query": "Keldiyorova Abe Paris 2024 ippon",
+      "event_footage": true
+    },
+    {
+      "queries": [
+        "Keldiyorova Aktau Asian Open 2026",
+        "Keldiyorova return October 2026"
+      ],
+      "description": "Graphic card: a break of more than two years, then gold at the Aktau Asian Open in October 2026.",
+      "web_query": "Keldiyorova Aktau Asian Open 2026",
+      "event_footage": true
+    },
+    {
+      "queries": [
+        "Keldiyorova close-up after Tokyo final 2026",
+        "Keldiyorova Tokyo Grand Slam champion",
+        "Keldiyorova Abe Tokyo Grand Slam 2026 final"
+      ],
+      "description": "Close-up of Diyora Keldiyorova on the Tokyo mat after the final.",
+      "web_query": "Келдиёрова золото Токио 2026 видео",
+      "event_footage": true
+    }
+  ]
+}
