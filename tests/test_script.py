@@ -87,6 +87,23 @@ def test_rejects_cyrillic_uzbek():
         )
 
 
+def test_narration_longer_than_the_duration_is_sent_back_to_be_cut(tmp_path):
+    from pipeline.script_writer import _check_script, spoken_budget
+
+    settings = load_settings(ROOT)
+    store = RunStore(tmp_path)
+    snapshot = store.create(Brief(task="Помощь бездомным животным", languages=["ru"]), settings, lang="ru")
+    run = store.directory(snapshot.run_id)
+    context = StageContext(snapshot, run, {"brief": {}}, CostTracker(run / "cost.json", {}, warn_prompt_tokens=90_000))
+    script = _fixture(context)
+    budget = spoken_budget(context, script.duration_sec)
+    assert budget == int((min(120, script.duration_sec * 1.1) - .18 - 1.3) * 1.12 * 13)
+    assert not [issue for issue in _check_script(context, script) if "знаков" in issue]
+    script.versions[0].scenes[0].voiceover = "Финал в Токио. " * (budget // 10)
+    issue, = [issue for issue in _check_script(context, script) if "знаков" in issue]
+    assert issue.startswith("RU: озвучка") and f"до {budget} знаков" in issue
+
+
 def test_long_hook_is_named_and_a_dash_is_not_a_word():
     scene = {"voiceover": "Final", "on_screen_text": "Final", "visual_intent": "Tatami"}
     fields = {"language": "uz", "scenes": [scene] * 4, "cta": "Amal", "title": "Sarlavha",

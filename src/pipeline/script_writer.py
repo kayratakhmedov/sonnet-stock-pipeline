@@ -22,6 +22,7 @@ from .llm.schemas import (
 from .research import evidence_excerpts, topic_research, writer_notes
 from .runner import Stage, StageContext, editorial_gate
 from .settings import project_root
+from .text_normalize_uz import PAUSES
 from .uz_language import display_uz, search_key
 from .visual_review import score_issues
 
@@ -36,7 +37,10 @@ Instagram and YouTube Shorts on a phone and decides within two seconds whether t
 <inputs>
 brief: the editorial request with its facts and source article. research: cited notes from a
 web research pass, with verbatim excerpts and a note on freshness. selected_angle: the story
-angle chosen by the desk. corrections: every problem found in the previous draft; fix all of
+angle chosen by the desk. spoken_characters_max, when present: the most characters the
+voiceover lines of one language may have together, counting spaces; a longer text does not fit
+the duration when read aloud, so tell fewer things rather than squeezing words.
+corrections: every problem found in the previous draft; fix all of
 them. fact_corrections, when present: statements the fact check could not find in the sources.
 They outrank corrections and previous: delete or replace each such statement in every language,
 even where a correction proposed it. previous: the previous draft when revising. avoid_phrases: stock and bureaucratic phrases
@@ -370,9 +374,32 @@ def cliche_issues(script: Script) -> list[str]:
     return issues
 
 
+# Measured on the Azure voices with their delivery pauses: about 13 characters of narration a second.
+SPOKEN_CHARACTERS_PER_SECOND = 13
+
+
+def spoken_budget(context: StageContext, seconds: int) -> int:
+    """Characters of narration one language may have: the mix allows 10% over the target,
+    minus the opening and closing pads, at the fastest speed-up the editing settings permit."""
+    editing = context.snapshot.settings.pipeline.editing
+    opening, closing, speed = ((editing.opening_seconds, editing.closing_seconds, editing.max_speech_speed)
+                               if editing else (.18, 1.3, 1.))
+    return int((min(120, seconds * 1.1) - opening - closing) * speed * SPOKEN_CHARACTERS_PER_SECOND)
+
+
+def _spoken_characters(version) -> int:
+    return len(" ".join(" ".join(PAUSES.sub(" ", scene.voiceover).split()) for scene in version.scenes))
+
+
 def _check_script(context: StageContext, script: Script) -> list[str]:
     brief = _brief(context)
     issues = []
+    budget = spoken_budget(context, script.duration_sec)
+    for version in script.versions:
+        if (length := _spoken_characters(version)) > budget:
+            issues.append(f"{version.language.upper()}: озвучка {length} знаков не помещается в "
+                          f"{script.duration_sec} с; сократите все реплики вместе до {budget} знаков, "
+                          "оставив хук, развязку и финал")
     if {v.language for v in script.versions} != set(brief.languages):
         issues.append("Сохранить набор языков брифа")
     if isinstance(brief.target_duration_sec, int) and script.duration_sec != brief.target_duration_sec:
@@ -513,6 +540,8 @@ def write_checked(
             "selected_angle": plan["angles"][plan["selected"]] if plan else None,
             "avoid_phrases": _cliches(),
         }
+        if isinstance(target := _brief(context).target_duration_sec, int):
+            payload["spoken_characters_max"] = spoken_budget(context, target)
         if fact_corrections:
             # Kept apart from review notes: a reviewer's suggested line can carry the very claim
             # the fact check rejected, and a weaker writer then follows the reviewer.
