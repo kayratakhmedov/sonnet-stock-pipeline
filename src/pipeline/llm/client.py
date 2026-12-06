@@ -283,7 +283,9 @@ class Claude:
                 try:
                     response = self._json(client, "POST", "/messages", json=params)
                 except PipelineError as exc:
-                    if turn == 0 and "HTTP 400" in str(exc):
+                    # A 400 before any research ran means the tool set was refused; billing and
+                    # key problems also answer 400 but no other tool set would get past them.
+                    if turn == 0 and "HTTP 400" in str(exc) and "credit balance" not in str(exc):
                         raise ResearchRejected(str(exc)) from exc
                     raise
                 self._record(response, role, model, batch=False)
