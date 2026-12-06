@@ -109,6 +109,8 @@ jobs:
           docker cp run-data/. "$container:/data/"
           result=0
           docker start --attach "$container" || result=$?
+          # Replace, not merge: /data holds everything copied in, minus checkpoints --redo removed.
+          rm -rf run-data && mkdir run-data
           docker cp "$container:/data/." run-data/
           exit "$result"
       - if: always()
