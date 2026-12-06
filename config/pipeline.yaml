@@ -42,12 +42,14 @@ storage:
   home: null
 
 llm:
-  # Every role runs on Haiku 5.5 to keep a video in cents (Opus 5.5 cost about $4 before footage).
-  # To raise writing quality, put claude-opus-5-5 back on script_writer first: it is priced below.
+  # Haiku 5.5 runs almost every role to keep a video cheap (all-Opus cost about $4 before footage).
+  # The fact guard stays on Opus: on Haiku it rejected Uzbek lines while quoting the Russian source
+  # sentence that supports them, and the run stopped. To raise writing quality, move script_writer
+  # to claude-opus-5-5 next.
   models:
     research: claude-haiku-5-5
     script_writer: claude-haiku-5-5
-    fact_guard: claude-haiku-5-5
+    fact_guard: claude-opus-5-5
     script_audit: claude-haiku-5-5
     shot_planner: claude-haiku-5-5
     clip_ranker: claude-haiku-5-5

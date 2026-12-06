@@ -207,12 +207,12 @@ def test_resumed_run_takes_the_current_claude_models(tmp_path):
 
     current = load_settings(ROOT)
     llm = current.pipeline.llm.model_copy(update={"models": dict.fromkeys(current.pipeline.llm.models,
-                                                                          "claude-opus-5-5")})
+                                                                          "claude-older-model")})
     older = current.model_copy(update={"pipeline": current.pipeline.model_copy(update={"llm": llm})})
     store = RunStore(tmp_path)
     saved = store.create(Brief(task="Ролик о победе"), older, lang=None)
     args = Namespace(resume=saved.run_id, lang=None, config=None, style=None, brief=None)
     resumed = resume_run(args, store, current)
-    assert set(resumed.settings.pipeline.llm.models.values()) == {"claude-haiku-5-5"}
+    assert resumed.settings.pipeline.llm.models == current.pipeline.llm.models
     assert store.load(saved.run_id).settings.pipeline.llm == current.pipeline.llm
     assert resumed.settings.pipeline.footage == older.pipeline.footage
