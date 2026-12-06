@@ -21,7 +21,7 @@ from .llm.schemas import (
 )
 from .research import evidence_excerpts, topic_research, writer_notes
 from .runner import Stage, StageContext, editorial_gate
-from .settings import project_root
+from .settings import EditingSettings, project_root
 from .text_normalize_uz import PAUSES
 from .uz_language import display_uz, search_key
 from .visual_review import score_issues
@@ -37,8 +37,8 @@ Instagram and YouTube Shorts on a phone and decides within two seconds whether t
 <inputs>
 brief: the editorial request with its facts and source article. research: cited notes from a
 web research pass, with verbatim excerpts and a note on freshness. selected_angle: the story
-angle chosen by the desk. spoken_characters_max, when present: the most characters the
-voiceover lines of one language may have together, counting spaces; a longer text does not fit
+angle chosen by the desk. spoken_characters_max, when present: for each language, the most
+characters its voiceover lines may have together, counting spaces; a longer text does not fit
 the duration when read aloud, so tell fewer things rather than squeezing words.
 corrections: every problem found in the previous draft; fix all of
 them. fact_corrections, when present: statements the fact check could not find in the sources.
@@ -374,17 +374,14 @@ def cliche_issues(script: Script) -> list[str]:
     return issues
 
 
-# Measured on the Azure voices with their delivery pauses: about 13 characters of narration a second.
-SPOKEN_CHARACTERS_PER_SECOND = 13
-
-
-def spoken_budget(context: StageContext, seconds: int) -> int:
+def spoken_budget(context: StageContext, seconds: int, language: str) -> int:
     """Characters of narration one language may have: the mix allows 10% over the target,
-    minus the opening and closing pads, at the fastest speed-up the editing settings permit."""
-    editing = context.snapshot.settings.pipeline.editing
-    opening, closing, speed = ((editing.opening_seconds, editing.closing_seconds, editing.max_speech_speed)
-                               if editing else (.18, 1.3, 1.))
-    return int((min(120, seconds * 1.1) - opening - closing) * speed * SPOKEN_CHARACTERS_PER_SECOND)
+    minus the opening and closing pads, at the fastest speed-up the editing settings permit,
+    read at that language voice's measured rate."""
+    editing = context.snapshot.settings.pipeline.editing or EditingSettings()
+    rate = editing.characters_per_second.get(language, 12.)
+    usable = min(120, seconds * 1.1) - editing.opening_seconds - editing.closing_seconds
+    return int(usable * editing.max_speech_speed * rate)
 
 
 def _spoken_characters(version) -> int:
@@ -394,8 +391,9 @@ def _spoken_characters(version) -> int:
 def _check_script(context: StageContext, script: Script) -> list[str]:
     brief = _brief(context)
     issues = []
-    budget = spoken_budget(context, script.duration_sec)
-    for version in script.versions:
+    # Demo scripts are fixed texts voiced by the demo voices; the budget is for the Azure voices.
+    for version in [] if _mock(context) else script.versions:
+        budget = spoken_budget(context, script.duration_sec, version.language)
         if (length := _spoken_characters(version)) > budget:
             issues.append(f"{version.language.upper()}: озвучка {length} знаков не помещается в "
                           f"{script.duration_sec} с; сократите все реплики вместе до {budget} знаков, "
@@ -549,7 +547,8 @@ def write_checked(
             "avoid_phrases": _cliches(),
         }
         if isinstance(target := _brief(context).target_duration_sec, int):
-            payload["spoken_characters_max"] = spoken_budget(context, target)
+            payload["spoken_characters_max"] = {language: spoken_budget(context, target, language)
+                                                for language in _brief(context).languages}
         if fact_corrections:
             # Kept apart from review notes: a reviewer's suggested line can carry the very claim
             # the fact check rejected, and a weaker writer then follows the reviewer.

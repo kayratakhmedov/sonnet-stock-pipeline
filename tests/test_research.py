@@ -131,6 +131,7 @@ def test_fields_the_fact_guard_skipped_are_checked_in_a_second_pass(tmp_path, mo
 def test_reviewer_quote_slips_get_a_second_review_instead_of_a_rewrite(tmp_path, monkeypatch):
     context = _context(tmp_path)
     script = _fixture(context)
+    script.duration_sec = 45  # the demo text is voiced slower by the Azure voices than its 32 s
     context.results["script"] = {"script": script.model_dump(), "facts": {"claims": []}}
     criteria = read_yaml(ROOT / "config/audit_rubric.yaml")["criteria"]
     calls = []

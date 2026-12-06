@@ -96,8 +96,10 @@ def test_narration_longer_than_the_duration_is_sent_back_to_be_cut(tmp_path):
     run = store.directory(snapshot.run_id)
     context = StageContext(snapshot, run, {"brief": {}}, CostTracker(run / "cost.json", {}, warn_prompt_tokens=90_000))
     script = _fixture(context)
-    budget = spoken_budget(context, script.duration_sec)
-    assert budget == int((min(120, script.duration_sec * 1.1) - .18 - 1.3) * 1.12 * 13)
+    script.duration_sec = 45
+    budget = spoken_budget(context, script.duration_sec, "ru")
+    assert budget == int((min(120, script.duration_sec * 1.1) - .18 - 1.3) * 1.12 * 11)
+    assert spoken_budget(context, 45, "uz") > spoken_budget(context, 45, "ru")
     assert not [issue for issue in _check_script(context, script) if "знаков" in issue]
     script.versions[0].scenes[0].voiceover = "Финал в Токио. " * (budget // 10)
     issue, = [issue for issue in _check_script(context, script) if "знаков" in issue]
@@ -139,6 +141,7 @@ def test_high_scores_cannot_hide_a_mismatched_scene(tmp_path, monkeypatch):
     run = store.directory(snapshot.run_id)
     context = StageContext(snapshot, run, {"brief": {}}, CostTracker(run / "cost.json", {}, warn_prompt_tokens=90_000))
     script = _fixture(context)
+    script.duration_sec = 45  # the demo text is voiced slower by the Azure voices than its 32 s
     wrong = script.model_copy(deep=True)
     wrong.versions[0].scenes[1].illustration = "tap"
     context.results["script"] = {"script": wrong.model_dump(), "facts": {"claims": []}}

@@ -30,6 +30,9 @@ editing:
   closing_seconds: 1.3
   max_speech_speed: 1.12
   music_gain: 0.18
+  # Measured on run 18: the Russian MAI voice read 619 characters in 53.9 s (11.5 a second), Madina
+  # 645 in 45.6 s (14.1). The writer's character budget per language uses these, with some margin.
+  characters_per_second: {ru: 11.0, uz: 13.5}
 
 license_guard:
   enabled: false

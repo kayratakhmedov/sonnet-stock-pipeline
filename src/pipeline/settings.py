@@ -36,6 +36,8 @@ class EditingSettings(BaseModel):
     closing_seconds: float = Field(1.3, ge=1, le=3)
     max_speech_speed: float = Field(1.12, ge=1, le=1.25)
     music_gain: float = Field(.18, ge=0, le=1)
+    # Narration characters a second, spaces and delivery pauses included, per language voice.
+    characters_per_second: dict[str, float] = Field(default_factory=lambda: {"ru": 11.0, "uz": 13.5})
 
 
 class PipelineSettings(BaseModel):
