@@ -25,9 +25,13 @@ class EditorialAccent(Payload):
     detail: str = Field(default="", max_length=110)
     rows: list[Annotated[str, Field(min_length=1, max_length=66)]] = Field(default_factory=list, max_length=4)
     evidence: str = Field(default="", max_length=500)
+    # The page the evidence is quoted from; the plate credits it, not the brief's own source.
+    source: str = Field(default="", max_length=300)
 
     @model_validator(mode="after")
     def validate_content(self) -> Self:
+        if self.source and not re.fullmatch(r"https?://[^\s/]+\S*", self.source):
+            raise ValueError("Источник плашки должен быть ссылкой на страницу")
         if self.kind in {"date", "stat"} and not all((self.value, self.detail, self.evidence)):
             raise ValueError("Для даты или числа нужны значение, контекст и точная цитата из источника")
         if self.kind == "document" and (not self.evidence or len(self.evidence) > 220):

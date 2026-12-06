@@ -129,7 +129,8 @@ lowercase ö/ğ/ş/ç and the U+2019 tutuq. Preserve quotations, names, links an
 the sources. Full-screen footage is the default. Plan at most two graphics scenes per video, at
 the moments where a number, date, comparison or sequence is the news, each with a typed accent:
 stat or date only with a verbatim source quote in evidence; compare only with the two actual
-comparable items from the sources and a verbatim quote; steps for ordered spoken actions;
+comparable items from the sources and a verbatim quote; in source give the URL of the page the
+quote comes from, which the plate credits; steps for ordered spoken actions;
 document only for an exact short source excerpt; key_message for one short actionable line.
 Over footage only a title or key_message accent may appear. Never draw decorative
 illustrations, simulated documents or invented charts. Omit the accent when no graphic is

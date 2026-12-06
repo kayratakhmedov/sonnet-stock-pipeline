@@ -334,7 +334,7 @@ def build_timeline(context: StageContext, public: Path, voice: dict, aspect: str
                     row_frames.append(max(0, round(spoken * FPS) - start))
                 scene_data["accent"] = {
                     **scene.accent.model_dump(mode="json"),
-                    "source": context.results["brief"].get("source_url"),
+                    "source": scene.accent.source or context.results["brief"].get("source_url"),
                     "inFrame": start,
                     "outFrame": min(next_end, start + 120) if scene.visual_mode == "footage" else next_end,
                     "rowFrames": sorted(row_frames),

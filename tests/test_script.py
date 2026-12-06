@@ -213,3 +213,14 @@ def test_editorial_takeaway_detects_repeated_advice_even_with_different_screen_t
     later.voiceover = "Не подходите вплотную к напуганному животному."
     later.takeaway = earlier.takeaway
     assert repeated_points(script) == ["RU сцена 3 повторяет сцену 2"]
+
+
+def test_a_plate_credits_the_page_its_quote_comes_from():
+    from pydantic import ValidationError
+
+    plate = EditorialAccent(kind="stat", heading="Пауза", value="2+ года", detail="Возвращение в Актау",
+                            evidence="после более чем двухлетнего перерыва",
+                            source="https://www.uznews.uz/ru/news/113555")
+    assert plate.source.startswith("https://www.uznews.uz/")
+    with pytest.raises(ValidationError, match="ссылкой на страницу"):
+        EditorialAccent(kind="title", heading="Пауза", source="uznews.uz")
