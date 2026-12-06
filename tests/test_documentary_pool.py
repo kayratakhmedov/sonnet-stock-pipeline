@@ -217,6 +217,41 @@ def test_few_video_leads_start_a_footage_research_pass(tmp_path, monkeypatch):
     assert asked == [scenes] and searched[0] == ["https://www.youtube.com/watch?v=aaaaaaaaaaa"]
 
 
+def test_a_saved_pool_whose_videos_are_gone_is_built_again(tmp_path, monkeypatch):
+    from pipeline.footage import pool as module
+
+    run = tmp_path / "runs/demo"
+    run.mkdir(parents=True)
+    llm = SimpleNamespace(provider="anthropic", models={"footage_logger": "claude-sonnet-5-5"})
+    context = SimpleNamespace(run_dir=run, cost=None, report=lambda *args: None,
+                              snapshot=SimpleNamespace(settings=SimpleNamespace(pipeline=SimpleNamespace(llm=llm))))
+    script = SimpleNamespace(versions=[SimpleNamespace(scenes=[SimpleNamespace(
+        voiceover="Финал", visual_intent="Финал", takeaway="", visual_mode="footage")])])
+    asset = Asset(id="a", provider="web", page="https://example.org/final", download="https://example.org/a.mp4",
+                  license_url="https://example.org/final", author="Example", tags="Финал")
+    video = tmp_path / "a.mp4"
+    video.write_bytes(b"x")
+    searches = []
+    monkeypatch.setattr(module, "gather_sources", lambda *args: searches.append(1) or ([asset], []))
+    monkeypatch.setattr(module, "_prepare", lambda asset, *args: {
+        "asset": asset, "path": video, "shots": [(0., 3.)], "sheet": tmp_path / "a.jpg"})
+
+    class Logger:
+        def __init__(self, *args):
+            pass
+
+        def ask(self, *args, **kwargs):
+            return module.ShotLog(shots=[module.LoggedShot(shot=0, relevance=8, quality=7, shows="Финал")])
+
+    monkeypatch.setattr(module, "Claude", Logger)
+    module.build_pool(context, script, {"scenes": []}, {}, tmp_path / "work")
+    module.build_pool(context, script, {"scenes": []}, {}, tmp_path / "work")
+    assert len(searches) == 1
+    video.unlink()  # a new cloud machine: the JSON came back, the download did not
+    module.build_pool(context, script, {"scenes": []}, {}, tmp_path / "work")
+    assert len(searches) == 2
+
+
 def test_a_pool_waiting_for_the_desk_stops_the_run_unsaved(tmp_path, monkeypatch):
     from pipeline.footage import pool as module
     from pipeline.llm.client import DeskPending

@@ -240,7 +240,10 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
     # The logger's model is part of the key: its scores decide which shots reach the video.
     logger = context.snapshot.settings.pipeline.llm.models.get("footage_logger")
     digest = json_digest({"scenes": scenes, "settings": settings, "logger": logger, "detector": DETECTOR})
-    if saved.is_file() and (cached := read_json(saved)).get("digest") == digest:
+    # A resumed cloud run brings back this JSON but not the downloaded videos it points to:
+    # the sources are fetched and cut again, and their shot logs come from llm-cache.
+    if saved.is_file() and (cached := read_json(saved)).get("digest") == digest and all(
+            Path(source["path"]).is_file() for source in cached.get("sources", [])):
         return cached
     cache = context.run_dir.parent.parent / "cache"
     context.report("pool", 3, "Ищем настоящие видео по теме", "Mavzu boʻyicha haqiqiy videolar qidirilmoqda")
