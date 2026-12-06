@@ -89,6 +89,15 @@ def test_assign_uses_the_best_unused_shots_and_varies_framing():
     assert "youtube:bbbbbbbbbbb@0.30" in used
 
 
+def test_a_scene_takes_another_shot_when_its_best_one_is_too_short():
+    pool = {"sources": [_source("aaaaaaaaaaa", [{"relevance": 9, "window": [3.2, 5.1]},
+                                                {"relevance": 8, "framing": "close", "window": [44.3, 47.8]},
+                                                {"relevance": 7, "window": [60., 66.]}])]}
+    chosen = assign(pool, {1: 1}, {}, set(), [1], {1: 3.4})
+    assert [item["source_window"] for item in chosen[1]] == [[3.2, 5.1], [44.3, 47.8]]
+    assert len(assign(pool, {1: 1}, {}, set(), [1])[1]) == 1
+
+
 def test_shot_count_follows_the_longer_spoken_version():
     scenes = [Scene(voiceover="Короткая фраза.", on_screen_text="Факт", visual_intent="Street"),
               Scene(voiceover="Очень длинная реплика " * 6, on_screen_text="Факт", visual_intent="Street")]

@@ -34,6 +34,9 @@ DETECTOR = 2
 FADE = .25
 # A cut shows the start of a shot, so the contact sheet samples it there, not in the middle.
 OPENING = 1.2
+# How long the renderer may rest on a clip's last frame, and the margin on estimated speech.
+HOLD_SECONDS = .5
+SUPPLY_MARGIN = 1.4
 LOGGER_PROMPT = """You are the footage logger of a news-video desk. The contact sheet shows one
 numbered frame from the opening of every shot of one public video, with its time range: a cut
 uses the start of a shot, so judge the shot by that frame. Log every shot exactly once.
@@ -84,13 +87,18 @@ def scene_seconds(voiceover: str, language: str) -> float:
     return max(2.0, letters / (13.5 if language == "ru" else 14.5))
 
 
-def shots_needed(script: Script, shot_seconds: float, cap: int = 4) -> dict[int, int]:
+def scene_lengths(script: Script) -> dict[int, float]:
+    """Each scene's spoken length in its longer language version."""
     longest = {}
     for version in script.versions:
         for number, scene in enumerate(version.scenes, 1):
             longest[number] = max(longest.get(number, 0.), scene_seconds(scene.voiceover, version.language))
+    return longest
+
+
+def shots_needed(script: Script, shot_seconds: float, cap: int = 4) -> dict[int, int]:
     return {number: max(1, min(cap, math.floor(seconds / shot_seconds + .5)))
-            for number, seconds in longest.items()}
+            for number, seconds in scene_lengths(script).items()}
 
 
 def detect_shots(path: Path, length: float, *, limit: int = 36) -> list[tuple[float, float]]:
@@ -296,8 +304,12 @@ class _Option(NamedTuple):
 
 
 def assign(pool: dict, needs: dict[int, int], settings: dict, used: set[str],
-           scenes: list[int]) -> dict[int, list[dict]]:
-    """Give each scene its best unused shots, scarce scenes first, varying framing and source."""
+           scenes: list[int], seconds: dict[int, float] | None = None, cap: int = 4) -> dict[int, list[dict]]:
+    """Give each scene its best unused shots, scarce scenes first, varying framing and source.
+
+    With the scenes' spoken lengths in seconds, a scene whose shots are too short to carry its
+    line takes more of them, up to cap, instead of ending on a text card.
+    """
     minimum_relevance = int(settings.get("min_relevance", 6))
     minimum_quality = int(settings.get("min_quality", 5))
     options: dict[int, list[_Option]] = {number: [] for number in scenes}
@@ -324,7 +336,11 @@ def assign(pool: dict, needs: dict[int, int], settings: dict, used: set[str],
     for number in sorted(scenes, key=lambda n: (n != scenes[0], len(options[n]))):
         ranked = sorted(options[number], key=lambda row: row[:3], reverse=True)
         picks: list[_Option] = []
-        while len(picks) < needs.get(number, 1):
+        # The spoken length is estimated from characters and runs short of the real voice.
+        wanted = (seconds or {}).get(number, 0.) * SUPPLY_MARGIN
+
+        while len(picks) < needs.get(number, 1) or (
+                len(picks) < cap and sum(row.length + HOLD_SECONDS for row in picks) < wanted):
             free = [row for row in ranked if row.identity not in used]
             if not free:
                 break

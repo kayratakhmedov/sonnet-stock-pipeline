@@ -1,0 +1,95 @@
+{
+  "recorded": "2026",
+  "shots": [
+    {
+      "shot": 0,
+      "scenes": [
+        2
+      ],
+      "relevance": 9,
+      "quality": 8,
+      "shows": "Vertical cut of the Tokyo Grand Slam 2026 final broadcast: Keldiyorova in blue judogi walks onto the mat",
+      "issues": [
+        "logo_or_watermark"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 1,
+      "scenes": [
+        5
+      ],
+      "relevance": 9,
+      "quality": 8,
+      "shows": "Vertical cut of the Tokyo Grand Slam 2026 final broadcast: the referee raises his arm to give the ruling",
+      "issues": [
+        "logo_or_watermark"
+      ],
+      "framing": "medium",
+      "focus_x": 0.45,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 2,
+      "scenes": [
+        8
+      ],
+      "relevance": 9,
+      "quality": 8,
+      "shows": "Vertical cut of the Tokyo Grand Slam 2026 final broadcast: Abe's back with UTA ABE JPN in the foreground, Keldiyorova (blue) covers her face",
+      "issues": [
+        "logo_or_watermark"
+      ],
+      "framing": "close",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 3,
+      "scenes": [
+        8
+      ],
+      "relevance": 9,
+      "quality": 7,
+      "shows": "Vertical cut of the Tokyo Grand Slam 2026 final broadcast: Keldiyorova (blue) shakes hands with Abe (white), the referee behind",
+      "issues": [
+        "logo_or_watermark"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 4,
+      "scenes": [
+        7
+      ],
+      "relevance": 7,
+      "quality": 7,
+      "shows": "Vertical cut of the Tokyo Grand Slam 2026 final broadcast: Keldiyorova in white judogi with her medal and bouquet on the Tokyo podium",
+      "issues": [
+        "logo_or_watermark"
+      ],
+      "framing": "medium",
+      "focus_x": 0.45,
+      "has_identifiable_people": true
+    },
+    {
+      "shot": 5,
+      "scenes": [
+        7
+      ],
+      "relevance": 6,
+      "quality": 6,
+      "shows": "Vertical cut of the Tokyo Grand Slam 2026 final broadcast: the medallists on the Tokyo podium",
+      "issues": [
+        "logo_or_watermark"
+      ],
+      "framing": "medium",
+      "focus_x": 0.5,
+      "has_identifiable_people": true
+    }
+  ]
+}

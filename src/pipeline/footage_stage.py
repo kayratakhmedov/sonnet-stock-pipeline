@@ -20,7 +20,7 @@ from .footage.commons import Commons
 from .footage.coverr import Coverr
 from .footage.pexels import Pexels
 from .footage.pixabay import Pixabay
-from .footage.pool import assign, build_pool, shots_needed
+from .footage.pool import assign, build_pool, scene_lengths, shots_needed
 from .footage.semantic import shortlist
 from .footage.storyblocks_stub import Storyblocks
 from .footage.web import MAX_VIDEO_SECONDS, acquire, discover, identified_asset
@@ -377,7 +377,8 @@ def select_footage(context: StageContext, directory: Path, *, exclude: set[str] 
         except PipelineError as exc:
             LOGGER.warning("Хроникальный пул недоступен: %s", exc)
             pool = {"sources": [], "issues": [str(exc)]}
-    documentary = assign(pool, needs, web_settings, used, footage_scenes)
+    documentary = assign(pool, needs, web_settings, used, footage_scenes, scene_lengths(script),
+                         int(settings.footage.get("max_shots_per_scene", 4)))
     for number, items in documentary.items():
         for item in items:
             checks.append({"scene": number, "kind": "video", **item["credit"], "score": item["score"],
