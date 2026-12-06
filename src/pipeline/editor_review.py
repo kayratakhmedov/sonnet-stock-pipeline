@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .files import EditorialHold, PipelineError, json_digest, read_yaml, write_json
 from .footage_stage import audited_script, replacement_footage
-from .llm.client import Claude
+from .llm.client import Claude, desk_mode
 from .llm.schemas import VisualReview
 from .media import duration, ffmpeg
 from .runner import Stage, StageContext, editorial_gate
@@ -76,6 +76,10 @@ def review_storyboard(context: StageContext, directory: Path) -> dict:
         sheet = directory / f"storyboard-{attempt + 1}.jpg"
         _card(scenes, sheet)
         if settings.provider == "mock":
+            break
+        if desk_mode():
+            # The desk reviews the finished video itself; the storyboard goes on unreviewed.
+            issues = ["Раскадровку проверяет редакция по готовому ролику"]
             break
         review = Claude(settings, context.cost).ask(
             "editor_review", STORYBOARD_PROMPT,

@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageOps
 from pydantic import Field
 
 from ..files import PipelineError, json_digest, read_json, write_json
-from ..llm.client import Claude
+from ..llm.client import Claude, DeskPending
 from ..llm.schemas import Payload, Script
 from ..media import ffmpeg, probe, run_media
 from .base import Asset
@@ -232,6 +232,7 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
                 issues.append(f"{asset.page}: {exc if isinstance(exc, PipelineError) else type(exc).__name__}")
     writer = Claude(context.snapshot.settings.pipeline.llm, context.cost)
     sources = []
+    pending = False
     for number, source in enumerate(prepared, 1):
         asset = source["asset"]
         context.report("pool", 10 + 80 * number // max(1, len(prepared)),
@@ -245,6 +246,7 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
             }, ShotLog, images=[source["sheet"]])
         except PipelineError as exc:
             issues.append(f"{asset.page}: {exc}")
+            pending = pending or isinstance(exc, DeskPending)
             continue
         logged = {entry.shot: entry for entry in log.shots if entry.shot < len(source["shots"])}
         sources.append({"asset": asset.model_dump(mode="json"), "path": str(source["path"]),
@@ -253,7 +255,9 @@ def build_pool(context, script: Script, plan: dict, settings: dict, directory: P
                                   for i, entry in sorted(logged.items())]})
     result = {"digest": digest, "sources": sources, "issues": issues,
               "searched": len(candidates), "logged": len(sources)}
-    write_json(saved, result)
+    # A pool still waiting for the desk's shot logs is built again once they are on file.
+    if not pending:
+        write_json(saved, result)
     return result
 
 

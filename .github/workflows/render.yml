@@ -18,6 +18,10 @@ on:
         description: With resume_from, run this stage and the ones after it again (e.g. script_audit)
         required: false
         default: ''
+      desk:
+        description: Editorial desk answers in place of the Anthropic API (replies from desk/runs)
+        type: boolean
+        default: false
   schedule:
     - cron: '23 3 * * *'
 
@@ -59,6 +63,7 @@ jobs:
           MOCK_MODE: ${{ inputs.mock }}
           RESUME_FROM: ${{ inputs.resume_from }}
           REDO_FROM: ${{ inputs.redo_from }}
+          DESK_MODE: ${{ inputs.desk }}
           EVENT_NAME: ${{ github.event_name }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -77,6 +82,8 @@ jobs:
         run: |
           set -euo pipefail
           export PIPELINE_SCHEDULED=0
+          export PIPELINE_DESK=0
+          if [[ "$EVENT_NAME" != schedule && "$DESK_MODE" == true ]]; then export PIPELINE_DESK=1; fi
           if [[ "$EVENT_NAME" == schedule ]]; then
             export PIPELINE_SCHEDULED=1
             command=(pipeline batch briefs/queue)
@@ -95,6 +102,15 @@ jobs:
               # --brief makes the pipeline refuse a saved run made from a different brief.
               command=(pipeline run --resume "$previous" --brief "$BRIEF_PATH")
               if [[ -n "$REDO_FROM" ]]; then command+=(--redo "$REDO_FROM"); fi
+              overlay="desk/runs/$previous"
+              if [[ "$DESK_MODE" == true && -d "$overlay" ]]; then
+                # The desk's checkpoints replace the saved stages whole; its replies join llm-cache.
+                for entry in "$overlay"/*/; do
+                  name=$(basename "$entry")
+                  if [[ "$name" != llm-cache ]]; then rm -rf "run-data/runs/$previous/$name"; fi
+                done
+                cp -r "$overlay/." "run-data/runs/$previous/"
+              fi
             fi
             if [[ "$MOCK_MODE" == true ]]; then command+=(--mock); fi
           fi
@@ -103,7 +119,7 @@ jobs:
             --env ANTHROPIC_API_KEY --env PEXELS_API_KEY --env PIXABAY_API_KEY \
             --env COVERR_API_KEY --env BRAVE_SEARCH_API_KEY --env GEMINI_API_KEY --env TELEGRAM_BOT_TOKEN \
             --env AZURE_SPEECH_KEY --env AZURE_SPEECH_REGION --env YTDLP_COOKIES --env YTDLP_PROXY \
-            --env TELEGRAM_CHAT_ID --env PIPELINE_SCHEDULED \
+            --env TELEGRAM_CHAT_ID --env PIPELINE_SCHEDULED --env PIPELINE_DESK \
             sonnet-pipeline sh -c 'chown -R node:node /data && exec runuser -u node -m -- "$@"' sh "${command[@]}")
           trap 'docker rm -f "$container" >/dev/null' EXIT
           docker cp run-data/. "$container:/data/"
@@ -118,12 +134,14 @@ jobs:
         with:
           name: sonnet-packages-${{ github.run_number }}
           # Diagnostics: research, documentary pool, footage choices, audits and API cost,
-          # plus the contact sheets of the footage Claude logged. Media files stay out.
+          # plus the contact sheets of the footage Claude logged and the images of requests
+          # waiting for the editorial desk. Media files stay out.
           path: |
             run-data/output
             run-data/batch-summary.json
             run-data/runs/**/*.json
             run-data/runs/**/footage/pool/*.jpg
+            run-data/runs/**/desk/requests/**/*.jpg
       - if: always() && github.event_name == 'schedule'
         uses: actions/cache/save@v4
         with:

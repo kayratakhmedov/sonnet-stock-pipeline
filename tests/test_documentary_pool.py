@@ -190,3 +190,33 @@ def test_few_video_leads_start_a_footage_research_pass(tmp_path, monkeypatch):
     script = SimpleNamespace(versions=[SimpleNamespace(title="Метро")])
     module.gather_sources(context, plan, script, {"min_leads": 4}, tmp_path, scenes)
     assert asked == [scenes] and searched[0] == ["https://www.youtube.com/watch?v=aaaaaaaaaaa"]
+
+
+def test_a_pool_waiting_for_the_desk_is_not_saved(tmp_path, monkeypatch):
+    from pipeline.footage import pool as module
+    from pipeline.llm.client import DeskPending
+
+    run = tmp_path / "runs/demo"
+    run.mkdir(parents=True)
+    llm = SimpleNamespace(provider="anthropic", models={"footage_logger": "claude-sonnet-5-5"})
+    context = SimpleNamespace(run_dir=run, cost=None, report=lambda *args: None,
+                              snapshot=SimpleNamespace(settings=SimpleNamespace(pipeline=SimpleNamespace(llm=llm))))
+    script = SimpleNamespace(versions=[SimpleNamespace(scenes=[SimpleNamespace(
+        voiceover="Финал", visual_intent="Финал", takeaway="", visual_mode="footage")])])
+    asset = Asset(id="a", provider="web", page="https://example.org/final", download="https://example.org/a.mp4",
+                  license_url="https://example.org/final", author="Example", tags="Финал")
+    monkeypatch.setattr(module, "gather_sources", lambda *args: ([asset], []))
+    monkeypatch.setattr(module, "_prepare", lambda asset, *args: {
+        "asset": asset, "path": tmp_path / "a.mp4", "shots": [(0., 3.)], "sheet": tmp_path / "a.jpg"})
+
+    class Desk:
+        def __init__(self, *args):
+            pass
+
+        def ask(self, *args, **kwargs):
+            raise DeskPending("Запрос footage_logger ждёт ответа редакции: llm-cache/x.json")
+
+    monkeypatch.setattr(module, "Claude", Desk)
+    result = module.build_pool(context, script, {"scenes": []}, {}, tmp_path / "work")
+    assert result["logged"] == 0 and "ждёт ответа редакции" in result["issues"][0]
+    assert not (run / "documentary-pool.json").exists()

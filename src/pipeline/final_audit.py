@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .files import PipelineError, file_sha256, read_json, read_yaml, write_json
 from .footage_stage import audited_script, replacement_footage
-from .llm.client import Claude
+from .llm.client import Claude, desk_mode
 from .llm.schemas import FinalVisualReview, ScriptReview, Version, VisualReview
 from .qc import check, evidence
 from .render import copy_render_assets
@@ -144,7 +144,7 @@ def audit_final(context: StageContext, directory: Path) -> dict:
         history = []
         changes = []
         public = render / "media"
-        mode = "fixture" if config.provider == "mock" else "claude"
+        mode = "fixture" if config.provider == "mock" else "desk" if desk_mode() else "claude"
         verdict = "needs_human"
         coverage = media_coverage(timeline)
         # SPEC 5.2.1: a run that continued past a failed script audit stays marked needs_human.
@@ -206,7 +206,7 @@ def audit_final(context: StageContext, directory: Path) -> dict:
                         "verdict": verdict, "issues": issues, "media_coverage": coverage,
                         "video_sha256": file_sha256(file), "review_evidence": review_evidence,
                         "media_source": context.results["footage"].get("mode", "stock"),
-                        "model": None if mode == "fixture" else config.models["final_audit"]})
+                        "model": config.models["final_audit"] if mode == "claude" else None})
     result = {"versions": entries}
     write_json(directory / "final_audit.json", result)
     return result

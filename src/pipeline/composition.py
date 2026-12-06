@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 from .files import EditorialHold, PipelineError, file_sha256, json_digest, read_json, write_json
-from .llm.client import Claude
+from .llm.client import Claude, desk_mode
 from .llm.schemas import CompositionReview
 from .render import prepare_timelines
 from .runner import Stage, StageContext, editorial_gate
@@ -91,6 +91,9 @@ def review_composition(context: StageContext, directory: Path) -> dict:
         entry["issues"] = coverage_issues(media_coverage(timeline), settings.footage)
         entry["status"] = "fixture" if settings.llm.provider == "mock" else "needs_human"
         if entry["status"] == "fixture":
+            continue
+        if desk_mode():
+            entry["issues"].append("Кадры монтажа проверяет редакция по готовому ролику")
             continue
         stem = timeline_path.stem
         frames = sample_frames(timeline)

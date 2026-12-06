@@ -3,10 +3,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import httpx
+import pytest
 from pydantic import BaseModel
 
 from pipeline.cost_tracker import CostTracker
-from pipeline.llm.client import Claude
+from pipeline.files import PipelineError
+from pipeline.llm.client import Claude, DeskPending
 from pipeline.settings import load_settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -259,3 +261,35 @@ def test_mid_stream_error_keeps_its_message_and_is_retried(tmp_path, monkeypatch
     else:
         raise AssertionError("the stream error should surface")
     assert len(calls) == 3
+
+
+def test_desk_mode_saves_the_request_and_reads_the_desk_reply(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("PIPELINE_DESK", "1")
+
+    def offline(*args, **kwargs):
+        raise AssertionError("desk mode must not call the API")
+
+    monkeypatch.setattr("pipeline.llm.client.httpx.Client", offline)
+    settings = load_settings(ROOT).pipeline.llm
+    cost = CostTracker(tmp_path / "cost.json", settings.pricing, warn_prompt_tokens=90_000)
+    cost.initialize()
+    sheet = tmp_path / "sheet.jpg"
+    sheet.write_bytes(b"first cut")
+    client = Claude(settings, cost)
+    with pytest.raises(DeskPending) as pending:
+        client.ask("footage_logger", "Log", {"source": "page"}, Answer, images=[sheet])
+    answer = pending.value.args[0].rsplit(": ", 1)[1]
+    request = tmp_path / "desk/requests" / Path(answer).stem / "request.json"
+    saved = json.loads(request.read_text(encoding="utf-8"))
+    assert saved["role"] == "footage_logger" and saved["payload"] == {"source": "page"}
+    assert saved["images"] == ["image-1.jpg"] and (request.parent / "image-1.jpg").read_bytes() == b"first cut"
+    assert saved["schema"]["required"] == ["title"]
+    (tmp_path / answer).write_text('{"title": "Logged"}', encoding="utf-8")
+    # The same frames cut again with a few different bytes still find the reply.
+    sheet.write_bytes(b"second cut")
+    assert client.ask("footage_logger", "Log", {"source": "page"}, Answer, images=[sheet]).title == "Logged"
+    (tmp_path / answer).write_text('{"name": "wrong"}', encoding="utf-8")
+    with pytest.raises(PipelineError, match="не прошёл проверку"):
+        client.ask("footage_logger", "Log", {"source": "page"}, Answer, images=[sheet])
+    assert cost.report().total_usd == 0

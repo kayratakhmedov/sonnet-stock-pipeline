@@ -4,6 +4,7 @@ import base64
 import json
 import logging
 import os
+import shutil
 import time
 from collections.abc import Iterable
 from hashlib import sha256
@@ -49,6 +50,30 @@ RESEARCH_TOOLS = (
     ("web_search_20250305", "web_fetch_20250910", "web-fetch-2025-09-10"),
     ("web_search_20260318", "web_fetch_20260318", ""),
 )
+
+
+def desk_mode() -> bool:
+    """The editorial desk answers in place of the Anthropic API (PIPELINE_DESK=1).
+
+    Every role reads its reply from the run's llm-cache. A request with no reply on file is saved
+    under desk/requests with its images, for the desk to answer before the next attempt.
+    """
+    return os.getenv("PIPELINE_DESK") == "1"
+
+
+class DeskPending(PipelineError):
+    """In desk mode, a request that has no reply on file yet."""
+
+
+def desk_key(params: dict) -> str:
+    """Name a request by its text: frames cut again from the same video can differ in a few bytes."""
+    def text(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {"type": "image"} if value.get("type") == "image" else {k: text(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [text(item) for item in value]
+        return value
+    return sha256(json.dumps(text(params), ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
 
 
 class ResearchRejected(Exception):
@@ -106,12 +131,12 @@ def assemble_stream(lines: Iterable[str]) -> dict:
 class Claude:
     def __init__(self, settings: LLMSettings, cost: CostTracker) -> None:
         key = os.getenv("ANTHROPIC_API_KEY")
-        if not key:
+        if not key and not desk_mode():
             raise PipelineError("Добавьте ANTHROPIC_API_KEY в среду или запустите с --mock")
         self.settings = settings
         self.cost = cost
         self.batch = os.getenv("PIPELINE_SCHEDULED") == "1" and settings.use_batch_for_scheduled
-        self.headers = {"x-api-key": key, "anthropic-version": "2026-10-21"}
+        self.headers = {"x-api-key": key or "", "anthropic-version": "2026-10-21"}
 
     def ask(
         self, role: str, instruction: str, payload: Any, schema: type[T],
@@ -146,6 +171,14 @@ class Claude:
         cached = directory / f"{role}-{fingerprint}.json"
         if cached.is_file():
             return schema.model_validate(read_json(cached))
+        if desk_mode():
+            reply = self._desk_reply(role, instruction, payload, params, directory, images or [],
+                                     schema.model_json_schema())
+            try:
+                return schema.model_validate(reply)
+            except ValidationError as exc:
+                raise PipelineError(f"Ответ редакции для роли {role} не прошёл проверку: "
+                                    f"{_validation_summary(exc)[0]}") from exc
         # Streamed: Opus at high effort can think and write for several minutes, longer than an
         # HTTP read of a whole non-streamed reply should be trusted to stay open.
         with httpx.Client(base_url="https://api.anthropic.com/v1", headers=self.headers,
@@ -175,6 +208,25 @@ class Claude:
                 write_json(cached, result.model_dump(mode="json"))
                 return result
         raise InvalidOutput(f"Claude вернул некорректный JSON для роли {role}")
+
+    def _desk_reply(self, role: str, instruction: str, payload: Any, params: dict, directory: Path,
+                    images: list[Path], schema: dict) -> Any:
+        """Return the desk's reply on file, or save the request for the desk and stop this call."""
+        name = f"{role}-desk-{desk_key(params)}"
+        answer = directory / f"{name}.json"
+        if answer.is_file():
+            LOGGER.info("Ответ редакции: %s", answer.name)
+            return read_json(answer)
+        request = self.cost.path.parent / "desk" / "requests" / name
+        request.mkdir(parents=True, exist_ok=True)
+        for index, path in enumerate(images, 1):
+            shutil.copyfile(path, request / f"image-{index}.jpg")
+        write_json(request / "request.json", {
+            "role": role, "answer": f"llm-cache/{answer.name}", "instruction": instruction,
+            "payload": payload, "images": [f"image-{index}.jpg" for index in range(1, len(images) + 1)],
+            "schema": schema,
+        })
+        raise DeskPending(f"Запрос {role} ждёт ответа редакции: llm-cache/{answer.name}")
 
     def _complete(self, client: httpx.Client, params: dict, role: str, model: str,
                   fingerprint: str, effort: str | None, directory: Path) -> str:
@@ -256,6 +308,10 @@ class Claude:
         cached = directory / f"{role}-{fingerprint}.research.json"
         if cached.is_file():
             return read_json(cached)
+        if desk_mode():
+            return self._desk_reply(role, instruction, payload, params, directory, [],
+                                    {"text": "report", "sources": [{"url": "", "title": "", "page_age": ""}],
+                                     "citations": [{"url": "", "title": "", "cited_text": ""}]})
         for index, (tools, beta) in enumerate(variants):
             headers = {**self.headers, **({"anthropic-beta": beta} if beta else {})}
             try:
