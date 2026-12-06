@@ -2,6 +2,7 @@
 
 import base64
 import json
+import logging
 import os
 import time
 from collections.abc import Iterable
@@ -17,8 +18,41 @@ from ..cost_tracker import CostTracker, TokenUsage
 from ..files import PipelineError, read_json, write_json
 from ..settings import LLMSettings
 
+LOGGER = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 RETRY_STATUS = {429, 500, 502, 503, 529}
+
+
+def _api_error(response: httpx.Response) -> str:
+    try:
+        error = response.json().get("error") or {}
+    except ValueError:
+        return ""
+    message = " ".join(str(error.get("message", "")).split())[:240]
+    return f": {error.get('type', 'error')}: {message}" if message else ""
+
+
+def _validation_summary(exc: ValidationError) -> list[str]:
+    rows = []
+    for error in exc.errors()[:8]:
+        where = ".".join(str(part) for part in error["loc"]) or "root"
+        rows.append(f"{where}: {error['msg']}")
+    return rows or [str(exc)[:300]]
+
+
+# Classic web tools first: their results enter the context as blocks Claude can cite, so the
+# research digest gets verbatim evidence. With dynamic filtering (the 2026 versions) Claude reads
+# search hits through its own filtering code and live runs returned no citations at all; they stay
+# as the fallback when the API rejects the classic set.
+RESEARCH_TOOLS = (
+    ("web_search_20250305", "web_fetch_20250910", ""),
+    ("web_search_20250305", "web_fetch_20250910", "web-fetch-2025-09-10"),
+    ("web_search_20260318", "web_fetch_20260318", ""),
+)
+
+
+class ResearchRejected(Exception):
+    """The API refused a tool set before any research ran."""
 
 
 class StreamFailure(Exception):
@@ -112,29 +146,57 @@ class Claude:
         # HTTP read of a whole non-streamed reply should be trusted to stay open.
         with httpx.Client(base_url="https://api.anthropic.com/v1", headers=self.headers,
                           timeout=httpx.Timeout(300, connect=15)) as client:
-            for attempt in range(2):
-                response = self._batch(client, params) if self.batch else self._stream(client, params)
-                usage = response["usage"]
-                self._record(response, role, model)
-                stop = response.get("stop_reason")
-                write_json(directory / f"{role}-{fingerprint}.{attempt + 1}.request.json", {
-                    "id": response["id"], "requested_model": model, "returned_model": response.get("model"),
-                    "effort": effort, "max_tokens": params["max_tokens"], "stop_reason": stop,
-                    "input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"],
-                })
-                if stop == "end_turn":
-                    break
-                if stop == "max_tokens" and attempt == 0 and params["max_tokens"] < 49152:
-                    params["max_tokens"] = min(49152, params["max_tokens"] * 2)
+            for repair in range(2):
+                content = self._complete(client, params, role, model, fingerprint, effort, directory)
+                try:
+                    result = schema.model_validate_json(content)
+                except ValidationError as exc:
+                    # The JSON schema fixes the shape, but word limits, alphabets and cross-field rules
+                    # are checked here. Show Claude what failed once, instead of discarding a long reply.
+                    problems = _validation_summary(exc)
+                    (directory / f"{role}-{fingerprint}.invalid-{repair + 1}.json").write_text(
+                        content, encoding="utf-8")
+                    if repair:
+                        raise PipelineError(
+                            f"Claude вернул некорректный JSON для роли {role}: {problems[0]}") from exc
+                    params = {**params, "messages": [
+                        *params["messages"],
+                        {"role": "assistant", "content": [{"type": "text", "text": content}]},
+                        {"role": "user", "content": [{"type": "text", "text": (
+                            "The JSON above failed validation:\n- " + "\n- ".join(problems)
+                            + "\nReturn the complete corrected JSON. Change only what these rules require."
+                        )}]},
+                    ]}
                     continue
-                raise PipelineError(f"Claude не завершил роль {role} ({stop or 'нет причины остановки'})")
-        try:
-            content = next(block["text"] for block in response["content"] if block["type"] == "text")
-            result = schema.model_validate_json(content)
-            write_json(cached, result.model_dump(mode="json"))
-            return result
-        except (StopIteration, ValidationError) as exc:
-            raise PipelineError(f"Claude вернул некорректный JSON для роли {role}") from exc
+                write_json(cached, result.model_dump(mode="json"))
+                return result
+        raise PipelineError(f"Claude вернул некорректный JSON для роли {role}")
+
+    def _complete(self, client: httpx.Client, params: dict, role: str, model: str,
+                  fingerprint: str, effort: str | None, directory: Path) -> str:
+        """Send one structured request, allowing one larger retry on max_tokens; return its JSON text."""
+        for attempt in range(2):
+            response = self._batch(client, params) if self.batch else self._stream(client, params)
+            usage = response["usage"]
+            self._record(response, role, model)
+            stop = response.get("stop_reason")
+            turn = (len(params["messages"]) - 1) // 2  # 0, or 1 for the validation repair
+            label = f"{attempt + 1}" if not turn else f"repair.{attempt + 1}"
+            write_json(directory / f"{role}-{fingerprint}.{label}.request.json", {
+                "id": response["id"], "requested_model": model, "returned_model": response.get("model"),
+                "effort": effort, "max_tokens": params["max_tokens"], "stop_reason": stop,
+                "input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"],
+            })
+            if stop == "end_turn":
+                text = next((b["text"] for b in response["content"] if b["type"] == "text"), None)
+                if text is None:
+                    raise PipelineError(f"Claude не вернул текст для роли {role}")
+                return text
+            if stop == "max_tokens" and attempt == 0 and params["max_tokens"] < 49152:
+                params["max_tokens"] = min(49152, params["max_tokens"] * 2)
+                continue
+            raise PipelineError(f"Claude не завершил роль {role} ({stop or 'нет причины остановки'})")
+        raise PipelineError(f"Claude не завершил роль {role}")
 
     def _record(self, response: dict, role: str, model: str, *, batch: bool | None = None) -> None:
         usage = response["usage"]
@@ -165,9 +227,15 @@ class Claude:
         model = self.settings.models[role]
         if model not in self.settings.pricing:
             raise PipelineError(f"Укажите тариф для модели {model}")
-        tools = [{"type": "web_search_20260318", "name": "web_search", "max_uses": max_searches}]
-        if max_fetches:
-            tools.append({"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": max_fetches})
+        variants = []
+        for search, fetch, beta in RESEARCH_TOOLS:
+            tools = [{"type": search, "name": "web_search", "max_uses": max_searches}]
+            if max_fetches:
+                tools.append({"type": fetch, "name": "web_fetch", "max_uses": max_fetches,
+                              "citations": {"enabled": True}, "max_content_tokens": 12000})
+            if (tools, beta if max_fetches else "") not in variants:
+                variants.append((tools, beta if max_fetches else ""))
+        tools = variants[0][0]
         params: dict[str, Any] = {
             "model": model, "max_tokens": self.settings.output_tokens.get(role, 16384),
             "system": [{"type": "text", "text": instruction, "cache_control": {"type": "ephemeral"}}],
@@ -184,13 +252,36 @@ class Claude:
         cached = directory / f"{role}-{fingerprint}.research.json"
         if cached.is_file():
             return read_json(cached)
+        for index, (tools, beta) in enumerate(variants):
+            headers = {**self.headers, **({"anthropic-beta": beta} if beta else {})}
+            try:
+                texts, sources, citations = self._research_turns(
+                    {**params, "tools": tools}, headers, role, model)
+                break
+            except ResearchRejected as exc:
+                if index == len(variants) - 1:
+                    raise PipelineError(str(exc)) from exc
+                LOGGER.warning("Инструменты поиска %s отклонены (%s), пробуем следующие",
+                               tools[0]["type"], exc)
+        unique = list({(c["url"], c["cited_text"]): c for c in citations}.values())
+        result = {"text": "".join(texts).strip(), "sources": list(sources.values()), "citations": unique}
+        write_json(cached, result)
+        return result
+
+    def _research_turns(self, params: dict, headers: dict, role: str,
+                        model: str) -> tuple[list[str], dict[str, dict], list[dict]]:
         texts: list[str] = []
         sources: dict[str, dict] = {}
         citations: list[dict] = []
-        with httpx.Client(base_url="https://api.anthropic.com/v1", headers=self.headers,
+        with httpx.Client(base_url="https://api.anthropic.com/v1", headers=headers,
                           timeout=httpx.Timeout(600, connect=15)) as client:
-            for _ in range(5):
-                response = self._json(client, "POST", "/messages", json=params)
+            for turn in range(5):
+                try:
+                    response = self._json(client, "POST", "/messages", json=params)
+                except PipelineError as exc:
+                    if turn == 0 and "HTTP 400" in str(exc):
+                        raise ResearchRejected(str(exc)) from exc
+                    raise
                 self._record(response, role, model, batch=False)
                 for block in response.get("content", []):
                     kind = block.get("type")
@@ -215,10 +306,7 @@ class Claude:
             stop = response.get("stop_reason")
             if stop not in {"end_turn", "max_tokens"} or not "".join(texts).strip():
                 raise PipelineError(f"Claude не завершил исследование ({stop or 'нет причины остановки'})")
-        unique = list({(c["url"], c["cited_text"]): c for c in citations}.values())
-        result = {"text": "".join(texts).strip(), "sources": list(sources.values()), "citations": unique}
-        write_json(cached, result)
-        return result
+        return texts, sources, citations
 
     def _batch(self, client: httpx.Client, params: dict) -> dict:
         batch = self._json(client, "POST", "/messages/batches", json={
@@ -280,7 +368,8 @@ class Claude:
                 response.raise_for_status()
                 return response
             except httpx.HTTPStatusError as exc:
-                raise PipelineError(f"Ошибка Claude API (HTTP {exc.response.status_code})") from exc
+                raise PipelineError(f"Ошибка Claude API (HTTP {exc.response.status_code}"
+                                    f"{_api_error(exc.response)})") from exc
             except httpx.RequestError as exc:
                 raise PipelineError(f"Ошибка соединения с Claude ({type(exc).__name__})") from exc
         raise PipelineError("Claude API недоступен")

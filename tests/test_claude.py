@@ -163,3 +163,71 @@ def test_overloaded_stream_is_retried(tmp_path, monkeypatch):
                         client_class(*args, **kwargs, transport=httpx.MockTransport(endpoint)))
     assert Claude(settings, cost).ask("qc", "Check", {"x": 1}, Answer).title == "Готово"
     assert len(calls) == 2
+
+
+def test_research_prefers_citable_tools_and_falls_back_when_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    settings = load_settings(ROOT).pipeline.llm
+    cost = CostTracker(tmp_path / "cost.json", settings.pricing, warn_prompt_tokens=90_000)
+    cost.initialize()
+    seen = []
+
+    def endpoint(request):
+        body = json.loads(request.content)
+        seen.append(([tool["type"] for tool in body["tools"]], request.headers.get("anthropic-beta")))
+        fetch = body["tools"][1]
+        assert fetch["citations"] == {"enabled": True} and fetch["max_content_tokens"] == 12000
+        if body["tools"][0]["type"] == "web_search_20250305":
+            return httpx.Response(400, json={"type": "error", "error": {
+                "type": "invalid_request_error", "message": "tool version not available"}})
+        return httpx.Response(200, json={
+            "id": "msg-1", "usage": {"input_tokens": 10, "output_tokens": 5}, "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": "Report."}]})
+
+    client_class = httpx.Client
+    monkeypatch.setattr("pipeline.llm.client.httpx.Client", lambda *args, **kwargs:
+                        client_class(*args, **kwargs, transport=httpx.MockTransport(endpoint)))
+    result = Claude(settings, cost).research("research", "Research", {"task": "judo"})
+    assert result["text"] == "Report."
+    assert seen == [
+        (["web_search_20250305", "web_fetch_20250910"], None),
+        (["web_search_20250305", "web_fetch_20250910"], "web-fetch-2025-09-10"),
+        (["web_search_20260318", "web_fetch_20260318"], None),
+    ]
+
+
+def test_schema_rule_violations_get_one_repair_turn(tmp_path, monkeypatch):
+    from pydantic import field_validator
+
+    class Short(BaseModel):
+        title: str
+
+        @field_validator("title")
+        @classmethod
+        def two_words(cls, value):
+            if len(value.split()) > 2:
+                raise ValueError("Title has at most two words")
+            return value
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.delenv("PIPELINE_SCHEDULED", raising=False)
+    settings = load_settings(ROOT).pipeline.llm
+    cost = CostTracker(tmp_path / "cost.json", settings.pricing, warn_prompt_tokens=90_000)
+    cost.initialize()
+    bodies = []
+
+    def endpoint(request):
+        bodies.append(json.loads(request.content))
+        title = "Gold in Tokyo again" if len(bodies) == 1 else "Tokyo gold"
+        return sse({"id": f"msg-{len(bodies)}", "usage": {"input_tokens": 100, "output_tokens": 20},
+                    "model": "claude-opus-5-5", "stop_reason": "end_turn",
+                    "content": [{"type": "text", "text": json.dumps({"title": title})}]})
+
+    client_class = httpx.Client
+    monkeypatch.setattr("pipeline.llm.client.httpx.Client", lambda *args, **kwargs:
+                        client_class(*args, **kwargs, transport=httpx.MockTransport(endpoint)))
+    assert Claude(settings, cost).ask("script_writer", "Write", {"subject": "judo"}, Short).title == "Tokyo gold"
+    repair = bodies[1]["messages"]
+    assert [m["role"] for m in repair] == ["user", "assistant", "user"]
+    assert "Title has at most two words" in repair[2]["content"][0]["text"]
+    assert list((tmp_path / "llm-cache").glob("script_writer-*.invalid-1.json"))
